@@ -63,7 +63,7 @@ New here? "Learn to build" teaches the maze in one relaxed match.
 - Friends can send each other gold.
 - The builder finishes nearby plans before crossing the map.
 - Every map is the same left and right. A test keeps it so, since mirror building depends on it.
-- Weather changes only how the match looks and sounds.
+- Weather changes only how the match looks and sounds. Options can hold one kind instead of letting it change.
 - The gate breaks in stages as lives are lost, and the land around it dies. Winning heals the land. Bosses crack the arch they come through. This too is only looks and sound.
 - Each tower button glows in the colour of its job and carries its symbol: ember splash, blue anti-air, frost slows, violet chains, earth wall, gold champion. Green, ochre, plum, blood red and navy hit one creep at a time, light to heavy.
 - The scout (V, or Options) says what your defence lacks before each wave, how many of which tower would fix it and on which road. Click a tip to pick that tower and go there. Its judgement is fitted to simulated matches: `--advice iron|winter|sun|salt|gloam|keep` in checks.

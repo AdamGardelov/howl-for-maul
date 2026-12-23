@@ -9,7 +9,7 @@ public sealed partial class Weather : Node3D
 {
     public Realm Realm = Realm.Ironfold; bool Winter => Realm.Snow; bool Sand => Realm.Sand; bool Rains => !Winter && !Sand; T Pick<T>(T snow, T sand, T rain) => Winter ? snow : Sand ? sand : rain; public float Mist; public Rig Rig; public Fx Fx; public Sound Sound; public Landscape Land; public int Seed = 1, AtLeast = -1, Force = -1; public float Wind = .7f, Cloud = .2f, Fall, Wet, Clock; public bool Snap; public float Dread; public int Level { get; private set; } = 1;
     public string Now => Realm.Skies[Level].Name;
-    ShaderMaterial mat; MultiMeshInstance3D drops; Vector3 drift; float windTime, flash, nextBolt = 6, thunderIn = -1, leaf, splash, haze, gust; Vector2 sky; readonly Random rng = new(3); AudioStreamPlayer rain, gale; float sunBase, ambBase, fogBase, expBase; Color sunTint, backBase; const int Count = 5200; bool first = true;
+    ShaderMaterial mat; MultiMeshInstance3D drops; Vector3 drift; float windTime, flash, nextBolt = 6, thunderIn = -1, leaf, splash, haze, gust; Vector2 sky; readonly Random rng = new(3); AudioStreamPlayer rain, gale; float sunBase, ambBase, fogBase, expBase; Color sunTint, backBase; int lastSky = -1; float hurry; const int Count = 5200; bool first = true;
     public override void _Ready()
     {
         var sh = GD.Load<Shader>("res://shaders/downfall.gdshader"); mat = new ShaderMaterial { Shader = sh, RenderPriority = 3 }; var q = new QuadMesh { Size = Vector2.One, Material = mat }; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = q, InstanceCount = Count };
@@ -19,13 +19,13 @@ public sealed partial class Weather : Node3D
         AddChild(rain = new AudioStreamPlayer { Bus = "Air", VolumeDb = -80 }); AddChild(gale = new AudioStreamPlayer { Bus = "Air", VolumeDb = -80 }); if (!Sound.Mute) { if (Rains) { rain.Stream = Sound.Loop("amb_rain"); rain.Play(); } gale.Stream = Sound.Loop("amb_gale"); gale.Play(); }
     }
     /// <summary>Sunscar slides between noon and a long golden evening, every eight minutes or so.</summary>
-    float Evening => Sand && Settings.Weather ? Mathf.SmoothStep(.35f, .9f, .5f - .5f * MathF.Cos(Clock / 480 * MathF.Tau)) : 0;
+    float Evening => Sand && Settings.Sky == 0 ? Mathf.SmoothStep(.35f, .9f, .5f - .5f * MathF.Cos(Clock / 480 * MathF.Tau)) : 0;
     static float Hash(int a, int b) { uint h = (uint)(a * 374761393 + b * 668265263); h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) & 0xffff) / 65535f; }
     /// <summary>A walk through the five kinds of sky, the same for everyone who shares the seed.</summary>
     int Scheduled() { int seg = (int)(Clock / 55), at = 1; for (int i = 1; i <= seg; i++) { float r = Hash(i, Seed); at = Math.Clamp(at + (r < .30f ? -1 : r < .78f ? 1 : 0), 0, 4); if (at == 4 && Hash(i, Seed + 9) < .4f) at = 3; } return at; }
     public void Tick(float dt)
     {
-        if (dt <= 0) return; Clock += dt; Level = !Settings.Weather ? 0 : Force >= 0 ? Force : Math.Max(Scheduled(), AtLeast); var want = Realm.Skies[Level]; float k = (first || Snap) && Force >= 0 ? 1 : 1 - MathF.Exp(-dt / (AtLeast >= 3 ? 3.5f : 9)); first = Snap = false;
+        if (dt <= 0) return; Clock += dt; bool held = Settings.Sky > 0; if (held && lastSky != Settings.Sky && lastSky < 0) Snap = true; bool chosen = lastSky != Settings.Sky; if (chosen) hurry = lastSky < 0 ? 0 : 8; lastSky = Settings.Sky; hurry = Math.Max(0, hurry - dt); Level = held ? Settings.Sky - 1 : Force >= 0 ? Force : Math.Max(Scheduled(), AtLeast); var want = Realm.Skies[Level]; float k = (first || Snap) && (held || Force >= 0) ? 1 : 1 - MathF.Exp(-dt / (hurry > 0 ? 1.2f : AtLeast >= 3 ? 3.5f : 9)); first = Snap = false;
         Wind = Mathf.Lerp(Wind, want.Wind, k); Cloud = Mathf.Lerp(Cloud, want.Cloud, k); Fall = Mathf.Lerp(Fall, want.Fall, k); Mist = Mathf.Lerp(Mist, want.Mist, k); Wet = !Rains ? 0 : Mathf.MoveToward(Wet, Math.Min(1, Fall * 1.6f), dt * (Fall * 1.6f > Wet ? .10f : .022f)); if (k >= 1) Wet = !Rains ? 0 : Math.Min(1, Fall * 1.6f);
         gust = Wind * (.72f + .30f * MathF.Sin(windTime * .45f) + .22f * MathF.Sin(windTime * 1.07f + 1)); windTime += dt * (.65f + .55f * Wind); sky += new Vector2(.020f, .007f) * dt * (.5f + Wind); var blow = new Vector3(gust * 1.5f, 0, gust * .45f); Fx.Wind = blow;
         RenderingServer.GlobalShaderParameterSet("wind_power", Math.Max(.1f, gust)); RenderingServer.GlobalShaderParameterSet("wind_time", windTime); RenderingServer.GlobalShaderParameterSet("sky_wet", Wet); RenderingServer.GlobalShaderParameterSet("clouds", new Vector3(sky.X, sky.Y, Cloud));
