@@ -42,7 +42,10 @@ namespace FrostMaze.Simulation
         public static readonly Tuning Gloam=new Tuning{
             Boss=new[]{5400f,22000f,29500f,66000f},Health=new[]{940f,1040f,770f,690f,200f,3500f,2080f,880f,2180f,295f,5000f,3420f,1410f,4950f,650f,5450f,37500f,3750f,12700f,980f},
             Ground=new[]{1.14f,0.87f,0.95f,1.43f},Air=new[]{1.19f,0.93f,1f,1.48f},Climb=new[]{0.15f,0.14f,0.16f,0.145f}};
-        public static Tuning For(string theme)=>theme=="iron"?Iron:theme=="sun"?Sun:theme=="salt"?Salt:theme=="gloam"?Gloam:Winter;
+        public static readonly Tuning Keep=new Tuning{
+            Boss=new[]{5000f,14700f,25500f,47000f},Health=new[]{963f,1089f,541f,538f,270f,2449f,1357f,631f,1486f,293f,3080f,2360f,960f,3480f,607f,2985f,30939f,1712f,14715f,1006f},
+            Ground=new[]{1.330f,0.820f,1.132f,0.945f},Air=new[]{1.590f,0.980f,1.358f,1.110f},Climb=new[]{.15f,.15f,.15f,.15f}};
+        public static Tuning For(string theme)=>theme=="iron"?Iron:theme=="sun"?Sun:theme=="salt"?Salt:theme=="gloam"?Gloam:theme=="keep"?Keep:Winter;
         /// <summary>
         /// What a coin buys. In the reference game a field of level-one starters beats everything else; here each step up
         /// the roster pays slightly more damage per coin, and levels keep pace, so good maze spots deserve good towers.

@@ -6,7 +6,7 @@ namespace FrostMaze.Tests
  public static class MapCases
  {
   static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
-  public static Scenario Load(string theme) {if(theme=="salt")return ReferenceMaps.Saltmere(File.ReadAllText(AppContext.BaseDirectory+"Layouts/Saltmere.txt"));if(theme=="gloam")return ReferenceMaps.Gloamroot(File.ReadAllText(AppContext.BaseDirectory+"Layouts/Gloamroot.txt"));if(theme!="sun")return Load(theme=="iron");return ReferenceMaps.Sunscar(File.ReadAllText(AppContext.BaseDirectory+"Layouts/Sunscar.txt"));}
+  public static Scenario Load(string theme) {if(theme=="salt")return ReferenceMaps.Saltmere(File.ReadAllText(AppContext.BaseDirectory+"Layouts/Saltmere.txt"));if(theme=="gloam")return ReferenceMaps.Gloamroot(File.ReadAllText(AppContext.BaseDirectory+"Layouts/Gloamroot.txt"));if(theme=="keep")return ReferenceMaps.Kingsmaw(File.ReadAllText(AppContext.BaseDirectory+"Layouts/Kingsmaw.txt"));if(theme!="sun")return Load(theme=="iron");return ReferenceMaps.Sunscar(File.ReadAllText(AppContext.BaseDirectory+"Layouts/Sunscar.txt"));}
   public static Scenario Load(bool iron) {
 #if UNITY_EDITOR
    string root=UnityEngine.Application.dataPath+"/Game/Maps/LayoutSources/";

@@ -276,6 +276,7 @@ namespace FrostMaze.Simulation
             spawnTimers=new float[LaneCount]; lanePending=new int[LaneCount];
             Grid = new MazeGrid(config.Width, config.Height){Fences=config.Fences};
             foreach(var block in config.Terrain)Grid.AddTerrain(block);Grid.Tide(config.LowTide(0));
+            Crocs=new Croc[config.Dens.Length];for(int i=0;i<Crocs.Length;i++)Crocs[i]=new Croc{At=config.Dens[i]};
             Navigation = new FlowNavigation(Grid, config.NavigationStep, config.BreachCost);
         }
         public bool StartWave()
@@ -454,6 +455,7 @@ namespace FrostMaze.Simulation
                 tower.Cooldown = tower.Spec.Interval;
                 tower.LastTarget = e.Id;
             }
+            StepMoat();
             for (int i = 0; i < Enemies.Count; i++)
             {
                 var e = Enemies[i];

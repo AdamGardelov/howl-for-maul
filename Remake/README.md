@@ -16,6 +16,7 @@ Network play is by address: one player hosts, the others type the host's address
 | Sunscar | Three canyons into one basin, four orders of six towers. Towers on the rock ledges reach 1.25 tiles further and never block the road |
 | Saltmere | Two long beaches round a tidal bay, four orders of six towers. On five announced waves the tide goes out and creeps take the short way over the sandbar, which can be built on at any time |
 | Gloamroot | Two roads into one ring round a giant old tree, four orders of six towers. Creeps pass the tree's west side twice. Towers touching the glowing flowers fire a quarter faster |
+| Kingsmaw | Two drawbridges into a castle and round its moat, four orders of six towers. Each crocodile bites a passing creep for half its life, then rests 8 seconds |
 
 ## Controls
 
@@ -65,9 +66,10 @@ New here? "Learn to build" teaches the maze in one relaxed match.
 - Weather changes only how the match looks and sounds.
 - The gate breaks in stages as lives are lost, and the land around it dies. Winning heals the land. Bosses crack the arch they come through. This too is only looks and sound.
 - Each tower button glows in the colour of its job and carries its symbol: ember splash, blue anti-air, frost slows, violet chains, earth wall, gold champion. Green, ochre, plum, blood red and navy hit one creep at a time, light to heavy.
-- The scout (V, or Options) says what your defence lacks before each wave, how many of which tower would fix it and on which road. Click a tip to pick that tower and go there. Its judgement is fitted to simulated matches: `--advice iron|winter|sun|salt|gloam` in checks.
+- The scout (V, or Options) says what your defence lacks before each wave, how many of which tower would fix it and on which road. Click a tip to pick that tower and go there. Its judgement is fitted to simulated matches: `--advice iron|winter|sun|salt|gloam|keep` in checks.
 - "Ease detail in big fights" in Options lowers edge smoothing, then resolution, when a fight runs slowly.
 - Bogwives can mend a creep by one full life at most, and creeps wedged together in a gap squeeze past each other.
+- The pause menu states the special rule of the map with its exact numbers.
 - Prices, creep health and difficulty are retuned per element.
 
 ## Commands

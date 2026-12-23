@@ -1,15 +1,17 @@
-"""Bank blocks, boulders and cliff pieces. rocks.py iron|winter|sun|salt|gloam [names]"""
+"""Bank blocks, boulders and cliff pieces. rocks.py iron|winter|sun|salt|gloam|keep [names]"""
 import sys, os, math, numpy as np; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from howl.sculpt import *; from howl.build import build; from howl.paint import Mat, srgb
-SFX = {0: '', 1: '_w', 2: '_s', 3: '_m', 4: '_g'}
+SFX = {0: '', 1: '_w', 2: '_s', 3: '_m', 4: '_g', 5: '_k'}
 def mats(w):
     if w == 3: return Mat('#5a666e', 'rock', color2='#38434b', scale=.62, amp=1., rough=.82, grad=.6, edge=.9), Mat('#6e7a80', 'rock', color2='#46525a', scale=.75, grad=.6, edge=.9)
     if w == 4: return Mat('#5f6656', 'rock', color2='#3c4438', scale=.62, amp=1., rough=.9, grad=.6, edge=.8), Mat('#70705e', 'rock', color2='#4a4c3e', scale=.75, grad=.6, edge=.8)
+    if w == 5: return Mat('#a39a86', 'rock', color2='#766d5c', scale=.62, amp=1., rough=.9, grad=.55, edge=.8), Mat('#b0a68e', 'rock', color2='#857b68', scale=.75, grad=.55, edge=.8)
     if w == 2: return Mat('#a45f3e', 'rock', color2='#74402c', scale=.62, amp=1., rough=.93, grad=.5, edge=.8), Mat('#bf8a60', 'rock', color2='#8f5a3c', scale=.75, grad=.5, edge=.8)
     return (Mat('#8b99a8', 'rock', color2='#66768a', scale=.62, amp=1., rough=.9, grad=.55, edge=.8), Mat('#72808f', 'rock', color2='#52616f', scale=.75, grad=.55, edge=.8)) if w else (Mat('#918c80', 'rock', color2='#6d6a63', scale=.62, amp=1., rough=.92, grad=.55, edge=.8), Mat('#7c776d', 'rock', color2='#5a5853', scale=.75, grad=.55, edge=.8))
 def top(w, zmin=.25):
     if w == 3: return (srgb('#8d9468'), srgb('#6b7450'), .55, .92, zmin)
     if w == 4: return (srgb('#557032'), srgb('#36521f'), .18, .60, zmin*.3)
+    if w == 5: return (srgb('#8a7a3e'), srgb('#5f6030'), .45, .88, zmin)
     if w == 2: return (srgb('#cfaa7c'), srgb('#b48a60'), .42, .80, zmin)
     return (srgb('#e9f1fa'), srgb('#cfdeee'), .30, .62, zmin) if w else (srgb('#76803f'), srgb('#4d6030'), .52, .92, zmin)
 def stack(name, w, seed, W, D, H, n):
@@ -39,4 +41,4 @@ def ledge(name, w, seed):
     build(m, tris=520, res=.018, tex=512, disp=.8, ao=.2, cage=.05)
 L['ledge_a'] = lambda w: ledge('ledge_a', w, 21); L['ledge_b'] = lambda w: ledge('ledge_b', w, 22); L['ledge_c'] = lambda w: ledge('ledge_c', w, 23)
 a = sys.argv[sys.argv.index('--')+1:]
-for k in (a[1:] or L): L[k](dict(winter=1, sun=2, salt=3, gloam=4).get(a[0], 0))
+for k in (a[1:] or L): L[k](dict(winter=1, sun=2, salt=3, gloam=4, keep=5).get(a[0], 0))

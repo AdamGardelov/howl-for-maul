@@ -47,7 +47,7 @@ namespace FrostMaze.Simulation
                 bool boss=Next.Boss<Next.Hold[Next.Weakest];bool any=false;foreach(var g in guns)any|=Hits(g.Spec,v);
                 var t=Fix(roads,v,bad,boss?chiefs[0]:-1);t.Lane=bad;t.Need=v.Flying&&!boss?Need.Air:Need.Guns;t.Urgent=worst<Thin;
                 t.Title=v.Flying&&!any?"Nothing you own can hit flyers":guns.Length==0?"No towers that shoot yet":(worst<Thin?"Too weak on ":"A close call on ")+Road(bad);
-                t.Text=(boss?v.Chief.Name+" is the danger here. ":v.Flying?v.Name+" fly straight over the maze. ":v.Name+" come next. ")+t.Text;if(guns.Length==0&&!v.Flying){t.Title=first==0?"Your first towers":"No tower of yours can shoot";t.Text=v.Name+" come down all "+(roads.Length==3?"three":roads.Length==4?"four":roads.Length.ToString())+" roads at once. Put guns where one can reach several roads, and spend nearly all your gold: it earns nothing by waiting.";}Tips.Add(t);
+                t.Text=(boss?v.Chief.Name+" is the danger here. ":v.Flying?v.Name+" fly straight over the maze. ":v.Name+" come next. ")+t.Text;if(guns.Length==0&&!v.Flying){t.Title=first==0?"Your first towers":"No tower of yours can shoot";t.Text=v.Name+" come down "+(roads.Length==2?"both":"all "+(roads.Length==3?"three":roads.Length==4?"four":roads.Length.ToString()))+" roads at once. Put guns where one can reach several roads, and spend nearly all your gold: it earns nothing by waiting.";}Tips.Add(t);
             }
             // Flyers further off: there is still time to save for them.
             if(!v.Flying)for(int i=1;i<Math.Min(waves.Length,4);i++)if(waves[i].Flying) {

@@ -7,7 +7,7 @@ namespace FrostMaze.Simulation
         public static void Apply(Scenario c)
         {
             bool iron=c.Theme=="iron";
-            bool sun=c.Theme=="sun"||c.Theme=="salt"||c.Theme=="gloam";c.StartingGold=iron?2200:c.Theme=="salt"||c.Theme=="gloam"?700:sun?900:240;
+            bool sun=c.Theme=="sun"||c.Theme=="salt"||c.Theme=="gloam"||c.Theme=="keep";c.StartingGold=iron?2200:c.Theme=="salt"||c.Theme=="gloam"||c.Theme=="keep"?700:sun?900:240;
             c.FactionWoodUnlocks=!iron&&!sun;
             for(int i=0;i<c.Waves.Length;i++) {
                 c.Waves[i].KillGold=1+i/4;

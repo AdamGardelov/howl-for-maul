@@ -43,7 +43,7 @@ public sealed class HowlModel
         var im = new ImporterMesh(); im.AddSurface(Mesh.PrimitiveType.Triangles, a, null, null, null, "s", flags); im.GenerateLods(60, 25, new Godot.Collections.Array()); m.Geo = im.GetMesh();
         // Animated limbs leave the rest pose, so culling needs a little slack.
         var grow = (m.Hi - m.Lo) * (m.Frames > 1 ? .45f : 0f); m.Geo.CustomAabb = new Aabb(m.Lo - grow, m.Hi - m.Lo + grow * 2);
-        if (leafy) { m.Foliage = true; m.Material = Leaves(tex is "winter" or "gloam" ? tex : "iron"); m.Geo.SurfaceSetMaterial(0, m.Material); return m; }
+        if (leafy) { m.Foliage = true; m.Material = Leaves(tex is "winter" or "gloam" or "autumn" ? tex : "iron"); m.Geo.SurfaceSetMaterial(0, m.Material); return m; }
         bool skinned = m.Bones > 1 || m.Frames > 1; actor ??= GD.Load<Shader>("res://shaders/actor.gdshader"); prop ??= GD.Load<Shader>("res://shaders/prop.gdshader");
         m.Material = new ShaderMaterial { Shader = skinned ? actor : prop };
         foreach (var (u, s) in new[] { ("albedo_tex", "_c"), ("normal_tex", "_n"), ("mask_tex", "_m") }) m.Material.SetShaderParameter(u, GD.Load<Texture2D>("res://textures/models/" + tex + s + ".png"));

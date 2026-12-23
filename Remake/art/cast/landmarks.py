@@ -1,7 +1,7 @@
 """Set dressing: buildings, gates, lamps, water plants."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *
 unit = lambda v: V(*v)/np.linalg.norm(V(*v)); SD = (-1, 1); ARC = lambda n, off=0.: np.arange(n)*2*pi/n+off
-def sf(w): return ('', '_w', '_s', '_m', '_g')[int(w)]
+def sf(w): return ('', '_w', '_s', '_m', '_g', '_k')[int(w)]
 def pk(w, summer, winter):
     """One colour per map. Sunscar takes the summer one, with its greys baked to sandstone and its navy dyed teal."""
     if int(w) < 2: return winter if w else summer
@@ -9,13 +9,14 @@ def pk(w, summer, winter):
     c = [int(summer[i:i+2], 16) for i in (1, 3, 5)]; g = sum(c)/3; grey = max(c)-min(c) <= 46 and g >= 52; hx = lambda q: '#%02x%02x%02x' % tuple(int(min(255, max(0, v))) for v in q)
     if int(w) == 3: return {'#2c4270': '#a8352c', '#3f5a92': '#d06a50', '#ff5a24': '#2fe8b0', '#ffb03a': '#c8fff0'}.get(summer) or (hx([g*.62, g*.74, g*.82]) if grey else hx([v*.62+g*.42 for v in c]) if g > 52 else summer)   # basalt, driftwood and red signal cloth
     if int(w) == 4: return {'#2c4270': '#4a2f6e', '#3f5a92': '#7d56a8', '#ff5a24': '#9cff2c', '#ffb03a': '#e8ffa0'}.get(summer) or (hx([g*.68, g*.80, g*.64]) if grey else hx([v*.74 for v in c]) if g > 52 else summer)   # mossed stone, dark bark and violet
+    if int(w) == 5: return {'#2c4270': '#8a2622', '#3f5a92': '#c0503c', '#ff5a24': '#ff3a1c', '#ffb03a': '#ffb070'}.get(summer) or (hx([g*1.26, g*1.19, g*1.03]) if grey else hx([v*.86 for v in c]) if g > 52 else summer)   # dressed limestone, dark oak and crimson
     return summer if max(c)-min(c) > 46 or g < 52 else '#%02x%02x%02x' % tuple(int(min(255, g*k)) for k in (1.42, 1.02, .68))
 def mats(w):
     global ST, STB, PV, WD, WDD, CU, VG, IR, BR, NV, FI, SN, RF
     ST = Mat(pk(w, '#8f8b80', '#8496a8'), 'rock', color2=pk(w, '#6c6961', '#64788c'), scale=.55, amp=.35); STB = Mat(pk(w, '#8a8578', '#8194a6'), 'brick', color2=pk(w, '#66625a', '#5f7387'), scale=.8); PV = Mat(pk(w, '#a08c70', '#93a4b4'), 'brick', color2=pk(w, '#7c6b54', '#6f8294'), scale=.7)
     WD = Mat(pk(w, '#7d5735', '#6d5444'), 'wood', color2=pk(w, '#553820', '#4a382e')); WDD = Mat(pk(w, '#553a25', '#4a3a32'), 'wood', color2='#38261a'); CU = Mat('#c0713c', 'metal', metal=.75, rough=.4, color2='#8a4a28'); VG = Mat('#4f8f7c', 'metal', metal=.35, rough=.55, color2='#a8683c', scale=.6); IR = Mat('#4c5058', 'metal', metal=.7, rough=.5, color2='#34373d'); BR = Mat('#c08f45', 'metal', metal=.85, rough=.33, color2='#7f5a28')
     NV = Mat(pk(w, '#2c4270', '#8a2f34'), 'cloth', color2=pk(w, '#3f5a92', '#a8454a')); FI = Mat('#ff9a30', 'smooth', emit=1.2, grad=0, edge=0, color2='#ffd25a'); SN = Mat('#e6eef8', 'smooth', color2='#dbe6f2', rough=.9); RF = Mat('#5f7f8c', 'roof' if False else 'wood', color2='#465e6a')
-def M(name, w=False): mats(w); m = Model(name); m.tags = {}; m.top = (np.array([.70, .42, .20]), np.array([.55, .30, .14]), .55, .95, .10) if int(w) == 2 else (np.array([.42, .46, .30]), np.array([.30, .34, .22]), .70, 1.0, .10) if int(w) == 3 else (np.array([.20, .34, .10]), np.array([.12, .24, .08]), .30, .72, .05) if int(w) == 4 else (np.array([.84, .90, .96]), np.array([.80, .87, .95]), .22, .50, .15) if w else (np.array([.40, .47, .20]), np.array([.28, .36, .16]), .80, 1.05, .10); return m
+def M(name, w=False): mats(w); m = Model(name); m.tags = {}; m.top = (np.array([.70, .42, .20]), np.array([.55, .30, .14]), .55, .95, .10) if int(w) == 2 else (np.array([.42, .46, .30]), np.array([.30, .34, .22]), .70, 1.0, .10) if int(w) == 3 else (np.array([.20, .34, .10]), np.array([.12, .24, .08]), .30, .72, .05) if int(w) == 4 else (np.array([.46, .42, .22]), np.array([.34, .32, .17]), .80, 1.05, .10) if int(w) == 5 else (np.array([.84, .90, .96]), np.array([.80, .87, .95]), .22, .50, .15) if w else (np.array([.40, .47, .20]), np.array([.28, .36, .16]), .80, 1.05, .10); return m
 def go(m, tris, tex=1024, res=.03): build(m, tris=tris, res=res, tex=tex, ao=.35)
 def banner(m, c, w, h, face=(0, -1, 0)):
     cloth(m, c, w, h, 'root', NV, face); f = V(*face); s = np.cross([0, 0, 1.], f); R = np.stack([s, -f, V(0, 0, 1)], 1); o = V(*c)+f*.045-V(0, 0, h*.42); q = w*.30; m.slab(o+V(0, 0, q*.42), (q, .012, q*.24), BR, R=R, bevel=.008, taper=.9); m.slab(o, (q*.36, .012, q*.30), BR, R=R, bevel=.008); m.slab(o-V(0, 0, q*.42), (q*.68, .012, q*.18), BR, R=R, bevel=.008); m.tube([V(*c)-s*w*.6, V(*c)+s*w*.6], .028, IR, sides=6)
@@ -128,8 +129,8 @@ for d_ in (1, 2, 3, 4):
     for w_ in (False, True): L['gate_%d' % d_+('_w' if w_ else '')] = lambda w_=w_, d_=d_: gate(w_, d_)
 for d_ in (1, 2):
     for w_ in (False, True): L['rift_%d' % d_+('_w' if w_ else '')] = lambda w_=w_, d_=d_: rift(w_, d_)
-for n_, f_ in (('gate', gate), ('rift', rift), ('brazier', brazier), ('lamp', lamp), ('banner', post)): L.update({n_+sf(w_): lambda f_=f_, w_=w_: f_(w_) for w_ in (2, 3, 4)})
-for w_ in (2, 3, 4):
+for n_, f_ in (('gate', gate), ('rift', rift), ('brazier', brazier), ('lamp', lamp), ('banner', post)): L.update({n_+sf(w_): lambda f_=f_, w_=w_: f_(w_) for w_ in (2, 3, 4, 5)})
+for w_ in (2, 3, 4, 5):
     for d_ in (1, 2, 3, 4): L['gate_%d' % d_+sf(w_)] = lambda d_=d_, w_=w_: gate(w_, d_)
     for d_ in (1, 2): L['rift_%d' % d_+sf(w_)] = lambda d_=d_, w_=w_: rift(w_, d_)
 a = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []

@@ -77,7 +77,7 @@ static class NetworkChecks
         }finally{foreach(var c in clients)c.Dispose();}
     }}
     static void SoloLastStand(){
-        foreach(string map in new[]{"Rimewatch","Ironfold","Sunscar","Saltmere","Gloamroot"}){
+        foreach(string map in new[]{"Rimewatch","Ironfold","Sunscar","Saltmere","Gloamroot","Kingsmaw"}){
             var config=Map(map);
             for(int faction=0;faction<config.Factions.Length;faction++)using(var session=New()){
                 session.Solo(map,"Solo");
@@ -145,7 +145,7 @@ static class NetworkChecks
         Scenario Fixture(string name){var c=Map(name);c.Waves=c.Waves.Take(3).ToArray();
             foreach(var wave in c.Waves){wave.Count=1;wave.Flying=false;}
             foreach(var lane in c.Lanes)lane.GroundRoute=new[]{lane.Spawn};return c;}
-        foreach(string map in new[]{"Rimewatch","Ironfold","Sunscar","Saltmere","Gloamroot"})using(var host=new Session(Fixture,StateDigest.Scenario))using(var client=new Session(Fixture,StateDigest.Scenario)){
+        foreach(string map in new[]{"Rimewatch","Ironfold","Sunscar","Saltmere","Gloamroot","Kingsmaw"})using(var host=new Session(Fixture,StateDigest.Scenario))using(var client=new Session(Fixture,StateDigest.Scenario)){
             host.Host(map,"Host","",0);client.Join("127.0.0.1",host.Port,"Guest","");
             void Pump(int count){for(int i=0;i<count;i++){host.Update(.02);client.Update(.02);Setup(host,0,0);Setup(client,1,1);Thread.Sleep(2);}}
             for(int i=0;i<1000&&(host.World==null||client.World==null);i++)Pump(1);
@@ -201,5 +201,5 @@ static class NetworkChecks
         Check(StateDigest.Of(host.World)==before&&StateDigest.Of(guest.World)==before,"Chat mutated simulation");
         Console.WriteLine("PASS team chat: authenticated sender, echo, literal text, Unicode length, flood limit, mute, bounded/late-join history and paused match delivery without state mutation");
     }}
-    public static int Run(){try{TeamChat();AutomaticWaveClock();SoloLastStand();WoodFactionCommands();SoloSpeedClocks();Refusals();VotesAndLanes();CapacityAndValidation();Pair("Rimewatch");Pair("Ironfold");Pair("Sunscar");Pair("Saltmere");Pair("Gloamroot");return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
+    public static int Run(){try{TeamChat();AutomaticWaveClock();SoloLastStand();WoodFactionCommands();SoloSpeedClocks();Refusals();VotesAndLanes();CapacityAndValidation();Pair("Rimewatch");Pair("Ironfold");Pair("Sunscar");Pair("Saltmere");Pair("Gloamroot");Pair("Kingsmaw");return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
 }

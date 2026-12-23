@@ -6,8 +6,8 @@ A maze-building tower defense in the spirit of the Warcraft III mauls. Build win
 
 **[Download for Linux or Windows](https://github.com/AdamGardelov/howl-for-maul/releases)**. Nothing else to install: extract the archive and start the game. `START-HERE.txt` has the details.
 
-- Five maps, each with its own rule and its own creatures
-- 20 orders with 148 towers between them
+- Six maps, most with a rule of their own, and each with its own creatures
+- 24 orders with 172 towers between them
 - Twenty waves with four bosses, three difficulties, and an endless mode after that
 - Every turn in your maze slows walkers down. Flyers ignore it, so plan for them
 - Play alone, or with friends over a network
@@ -19,7 +19,8 @@ A maze-building tower defense in the spirit of the Warcraft III mauls. Build win
 | --- | --- |
 | ![Ironfold](Remake/Shots/ironfold.jpg) **Ironfold.** Four forest roads, eight orders, lumber and champions. | ![Rimewatch](Remake/Shots/rimewatch.jpg) **Rimewatch.** Three frozen roads and tight spaces. |
 | ![Sunscar](Remake/Shots/sunscar.jpg) **Sunscar.** Three canyons into one basin. Towers on the rock ledges reach further. | ![Saltmere](Remake/Shots/saltmere.jpg) **Saltmere.** Two beaches round a bay. On some waves the tide goes out and opens a short cut. |
-| ![Gloamroot](Remake/Shots/gloamroot.jpg) **Gloamroot.** Two roads round a giant old tree. Towers beside glowing flowers fire faster. | ![Choosing a map](Remake/Shots/maps.jpg) Pick a map, an order and a difficulty. |
+| ![Gloamroot](Remake/Shots/gloamroot.jpg) **Gloamroot.** Two roads round a giant old tree. Towers beside glowing flowers fire faster. | ![Kingsmaw](Remake/Shots/kingsmaw.jpg) **Kingsmaw.** Two drawbridges into a castle. The crocodiles in its moat bite whatever walks past. |
+| ![Choosing a map](Remake/Shots/maps.jpg) Pick a map, an order and a difficulty. | |
 
 ## Building
 

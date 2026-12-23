@@ -56,12 +56,12 @@ public sealed partial class Menu : Ui
     void Maps()
     {
         if (Header("Choose a battlefield", hosting ? "Everyone in your lobby plays the same map." : null, "Back", 0)) { page = hosting ? Page.Lan : Page.Title; return; }
-        int n = Realm.All.Length; float gap = 34, cw = (Wide - gap * (n - 1)) / n, ch = n > 4 ? cw * 1.36f : cw * .92f, y = n > 4 ? 244 : 262;
+        int n = Realm.All.Length, per = 3; float gap = 28, cw = (Wide - gap * (per - 1)) / per, ch = 316, top = 232;
         for (int i = 0; i < n; i++)
         {
-            var m = Realm.All[i]; float x = X0 + i * (cw + gap); var r = new Rect2(x, y, cw, ch); var all = new Rect2(x, y, cw, ch + 150); Block(all); bool h = Hover(all, m.Name), on = map == m.Name; float k = Warm("map" + i, on), q = Warm("maph" + i, h); var t = Tex("view_" + m.Key); DrawRect(r.Grow(3), new(0, 0, 0, .6f));
-            if (t != null) { var ts = t.GetSize(); float z = 1 / (1 + .05f * q), wide = Math.Min(ts.X, ts.Y * cw / ch); var want = new Vector2(wide, wide * ch / cw) * z; DrawTextureRectRegion(t, r, new((ts - want) / 2, want), new Color(.46f, .46f, .48f).Lerp(Colors.White, Math.Max(k, q * .7f))); } Fade(new(x, r.End.Y - 190, cw, 190), new(0, 0, 0, 0), new(0, 0, 0, .82f)); Edge(r, .35f + .65f * k, k > .5f ? Ember : null); if (k > .02f) DrawRect(r.Grow(-1.5f), new(Ember, k), false, 2);
-            Type(m.Name, x + 26, r.End.Y - 58, 42, Ivory.Lerp(new(1, .86f, .60f), k), Head); Type(m.Card, x + 28, r.End.Y - 24, 22, new(Ivory, .85f)); Prose(m.Story, x + 4, r.End.Y + 40, cw - 20, 23, new Color(Dim, .8f).Lerp(Ivory, k)); if (Hit(h, true, all)) { map = m.Name; G.Load(map); }
+            var m = Realm.All[i]; float x = X0 + i % per * (cw + gap), y = top + i / per * (ch + gap); var r = new Rect2(x, y, cw, ch); var all = r; Block(all); bool h = Hover(all, m.Name), on = map == m.Name; float k = Warm("map" + i, on), q = Warm("maph" + i, h); var t = Tex("view_" + m.Key); DrawRect(r.Grow(3), new(0, 0, 0, .6f));
+            if (t != null) { var ts = t.GetSize(); float z = 1 / (1 + .05f * q), wide = Math.Min(ts.X, ts.Y * cw / ch); var want = new Vector2(wide, wide * ch / cw) * z; DrawTextureRectRegion(t, r, new((ts - want) / 2, want), new Color(.46f, .46f, .48f).Lerp(Colors.White, Math.Max(k, q * .7f))); } Fade(new(x, r.End.Y - 250, cw, 250), new(0, 0, 0, 0), new(0, 0, 0, .92f)); Edge(r, .35f + .65f * k, k > .5f ? Ember : null); if (k > .02f) DrawRect(r.Grow(-1.5f), new(Ember, k), false, 2);
+            Type(m.Name, x + 24, r.End.Y - 110, 40, Ivory.Lerp(new(1, .86f, .60f), k), Head); Type(m.Card, x + 26, r.End.Y - 80, 21, new(1, .86f, .60f, .85f)); Prose(m.Story, x + 26, r.End.Y - 46, cw - 48, 20, new Color(Ivory, .72f).Lerp(Ivory, k)); if (Hit(h, true, all)) { map = m.Name; G.Load(map); }
         }
         if (Next(hosting ? "Open lobby" : "Continue")) { G.Load(map); if (hosting) G.Begin(s => { s.Host(map, name.Text, pass.Text, int.TryParse(port.Text, out int p) ? p : 47777); return true; }); else G.Solo(map); if (G.Session == null) page = Page.Title; }
     }

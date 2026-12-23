@@ -66,7 +66,22 @@ namespace FrostMaze.Simulation
             c.StartNames=new[]{"West road","East road","West arc","East arc","Lower west","Lower east","North stone","Last stand"};
             c.SoloBuilderStart=P(43,24);Finish(c,exit);return c;
         }
-        public static Scenario Load(string name,string text)=>name=="Ironfold"?Ironfold(text):name=="Rimewatch"?Rimewatch(text):name=="Sunscar"?Sunscar(text):name=="Saltmere"?Saltmere(text):name=="Gloamroot"?Gloamroot(text):throw new ArgumentException("Unknown map");
+        /// <summary>
+        /// The sixth map: two bridges into one castle ward, a moated keep in the middle and a last bridge to the gate. Crocodiles
+        /// lie in the moat ("w") and bite whatever walks too close.
+        /// </summary>
+        public static Scenario Kingsmaw(string text)
+        {
+            var c=Parse("Kingsmaw",text,1,".","keep");V2 P(float r,float x)=>new V2(x,63.5f-r);var exit=new V2(32,8.5f);
+            c.Lanes=new[]{
+                new LaneSpec{Spawn=P(8,14),GroundRoute=new[]{exit},FlightRoute=new[]{P(26,14),exit}},
+                new LaneSpec{Spawn=P(8,50),GroundRoute=new[]{exit},FlightRoute=new[]{P(26,50),exit}}};
+            c.Dens=new[]{P(14.5f,19.3f),P(14.5f,44.7f),P(27.5f,21.9f),P(27.5f,42.1f),P(36,21.9f),P(36,42.1f),P(51,26.7f),P(51,37.3f)};
+            c.BuilderStarts=new[]{P(24,8),P(24,56),P(35,14),P(35,50),P(45,12),P(45,52),P(21,32),P(45,32)};
+            c.StartNames=new[]{"West gatehouse","East gatehouse","West ward","East ward","Lower west","Lower east","North walk","Last stand"};
+            c.SoloBuilderStart=P(45,32);Finish(c,exit);return c;
+        }
+        public static Scenario Load(string name,string text)=>name=="Ironfold"?Ironfold(text):name=="Rimewatch"?Rimewatch(text):name=="Sunscar"?Sunscar(text):name=="Saltmere"?Saltmere(text):name=="Gloamroot"?Gloamroot(text):name=="Kingsmaw"?Kingsmaw(text):throw new ArgumentException("Unknown map");
         public static Scenario Ironfold(string text,bool mirrored=true)
         {
             var c=Parse("Ironfold",text,.5f,".,G","iron");
@@ -96,7 +111,7 @@ namespace FrostMaze.Simulation
         }
         static void Finish(Scenario c,V2 exit)
         {
-            if(c.Theme=="iron")RobotFactions.Apply(c);else if(c.Theme=="sun")SunFactions.Apply(c);else if(c.Theme=="salt")SaltFactions.Apply(c);else if(c.Theme=="gloam")GloamFactions.Apply(c);else Factions.Apply(c);CampaignProgression.Apply(c);MaulEconomy.Apply(c);c.Spawn=c.Lanes[0].Spawn;c.GroundRoute=new[]{exit};c.FlightRoute=new[]{exit};c.Validate();
+            if(c.Theme=="iron")RobotFactions.Apply(c);else if(c.Theme=="sun")SunFactions.Apply(c);else if(c.Theme=="salt")SaltFactions.Apply(c);else if(c.Theme=="gloam")GloamFactions.Apply(c);else if(c.Theme=="keep")KeepFactions.Apply(c);else Factions.Apply(c);CampaignProgression.Apply(c);MaulEconomy.Apply(c);c.Spawn=c.Lanes[0].Spawn;c.GroundRoute=new[]{exit};c.FlightRoute=new[]{exit};c.Validate();
         }
         static Scenario Parse(string name,string text,float cell,string walkable,string theme)
         {

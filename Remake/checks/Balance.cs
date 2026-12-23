@@ -264,7 +264,7 @@ var shut=new HashSet<V2>();var swapped=new HashSet<V2>();int swaps=0;bool once=E
     public static int Run(string[] a)
     {
         var only=a.Length>1?a[1]:"";bool margins=a.Contains("margin");var jobs=new List<(string map,int f,int m)>();
-        foreach(string map in new[]{"winter","iron","sun","salt","gloam"})if(only==""||only=="margin"||only==map)for(int f=0;f<Orders(map);f++)for(int m=0;m<3;m++)jobs.Add((map,f,m));
+        foreach(string map in new[]{"winter","iron","sun","salt","gloam","keep"})if(only==""||only=="margin"||only==map)for(int f=0;f<Orders(map);f++)for(int m=0;m<3;m++)jobs.Add((map,f,m));
         var rows=new ConcurrentDictionary<(string,int,int),string>();var watch=System.Diagnostics.Stopwatch.StartNew();
         Parallel.ForEach(jobs,new ParallelOptions{MaxDegreeOfParallelism=3},j=>{var (d,s)=Match[j.m];var o=Play(j.map,j.f,d,s);string t=$"{(o.Won?"won ":"LOST")} wave {o.Wave,2} lives {o.Lives,2} towers {o.Towers,3} slow {o.Slowdown*100:0}% leaks {string.Join(",",o.Leaks)}";if(margins)t=$"margin {Margin(j.map,j.f,d,s):0.00}  "+t;rows[(j.map,j.f,j.m)]=t;});
         foreach(var j in jobs)Console.WriteLine($"{j.map,-6} {j.f} {Match[j.m].Item1,-8} {rows[(j.map,j.f,j.m)]}");Console.WriteLine($"{watch.Elapsed.TotalSeconds:0}s");return 0;

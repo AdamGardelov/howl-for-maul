@@ -2,19 +2,19 @@ using System;
 using System.Collections.Generic;
 using Godot;
 namespace Howl;
-/// <summary>What glows in Gloamroot: lit flower beds, lanterns, fireflies and falling spores. Each light goes out as the blight reaches it, so a fallen gate darkens the wood one tree at a time.</summary>
+/// <summary>What glows in Gloamroot: mushrooms, lit flower beds, lanterns, fireflies and falling spores. Each light goes out as the blight reaches it, so a fallen gate darkens the wood one tree at a time.</summary>
 public sealed partial class Grove : Node3D
 {
     sealed class Glow { public OmniLight3D Lamp; public Vector2 At; public float Full, Lit = 1, Phase; public bool Bed; }
     public Landscape Land; public Fx Fx; public Rig Rig; public Weather Sky; public Sound Sound; readonly List<Glow> glows = new(); MeshInstance3D crown; Vector2 trunk; float thin; public Func<(bool Building, Vector2 Cursor)> Builder; readonly Random rng = new(5); float clock, fly, fall, motes, spores, hush; float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-    static readonly Color Teal = new(.25f, 1, .80f), Gold = new(1, .74f, .36f);
+    static readonly Color Teal = new(.25f, 1, .80f), Gold = new(1, .74f, .36f), Violet = new(.66f, .38f, 1);
     public override void _Ready()
     {
         foreach (var (name, at, yaw, s) in Land.Marks)
         {
             if (name == "giant_crown") { trunk = new(at.X, -at.Z); AddChild(crown = new MeshInstance3D { Mesh = HowlModel.Get(name, Realm.Gloamroot.Leaf).Geo, Transform = new(new Basis(Vector3.Up, Mathf.DegToRad(yaw)).Scaled(Vector3.One * s), at) }); continue; }
-            bool bed = name == "bloom_g"; if (!bed && name is not ("elder_g" or "stumphouse_g" or "stone_g")) continue; if (!HowlModel.Get(name).Tags.TryGetValue("glow", out var tag)) continue; var p = at + new Basis(Vector3.Up, Mathf.DegToRad(yaw)) * tag * s; bool warm = name is "elder_g" or "stumphouse_g";
-            var g = new Glow { At = new(at.X, -at.Z), Full = bed ? 1.5f : name == "elder_g" ? 3f : warm ? 2f : 1f, Phase = R(0, 9), Bed = bed, Lamp = new OmniLight3D { Position = p + Vector3.Up * .25f, LightColor = warm ? Gold : Teal, OmniRange = name == "elder_g" ? 6.5f : bed ? 3.4f : 4, OmniAttenuation = 1.2f, LightSpecular = .4f, DistanceFadeEnabled = true, DistanceFadeBegin = 55, DistanceFadeLength = 15 } }; AddChild(g.Lamp); glows.Add(g);
+            bool bed = name == "bloom_g", cap = name is "glowcap_a_g" or "glowcap_b_g", big = name == "glowcap_a_g"; if (cap && (at.X < -4 || at.X > 68 || at.Z > 6 || at.Z < -70)) continue; if (!bed && !cap && name is not ("elder_g" or "stumphouse_g" or "stone_g")) continue; if (!HowlModel.Get(name).Tags.TryGetValue("glow", out var tag)) continue; var p = at + new Basis(Vector3.Up, Mathf.DegToRad(yaw)) * tag * s; bool warm = name is "elder_g" or "stumphouse_g";
+            var g = new Glow { At = new(at.X, -at.Z), Full = big ? 2.6f : cap ? 1.5f : bed ? 1.5f : name == "elder_g" ? 3f : warm ? 2f : 1f, Phase = R(0, 9), Bed = bed, Lamp = new OmniLight3D { Position = p + Vector3.Up * .25f, LightColor = warm ? Gold : cap && !big ? Violet : Teal, OmniRange = name == "elder_g" ? 6.5f : bed ? 3.4f : big ? 4.2f : cap ? 2.6f : 4, OmniAttenuation = 1.2f, LightSpecular = .4f, DistanceFadeEnabled = true, DistanceFadeBegin = 55, DistanceFadeLength = 15 } }; AddChild(g.Lamp); glows.Add(g);
         }
     }
     float Dark(Vector2 p) => Land.House?.Blight(p) ?? 0;

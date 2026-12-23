@@ -72,7 +72,7 @@ namespace FrostMaze.Tests
         /// <summary>Mirror building relies on every map having the same ground, left and right.</summary>
         public static void MirroredMaps()
         {
-            foreach(string map in new[]{"iron","winter","sun","salt","gloam"}) {
+            foreach(string map in new[]{"iron","winter","sun","salt","gloam","keep"}) {
                 var w=new World(RemakeRules.Apply(MapCases.Load(map)),new MatchOptions{AutomaticWaves=false});w.Players[0].Gold=99999;int d=w.Config.Factions[0].Designs[0];w.SelectedDesign=d;int free=0;
                 for(float y=0;y<=63;y+=w.PlacementStep)for(float x=0;x<31.5f;x+=w.PlacementStep){bool a=w.CanBuild(x,y,out string why),b=w.CanBuild(63-x,y,out string other);if(a)free++;bool body(string s)=>s!=null&&s.Contains("uilder");if(!body(why)&&!body(other))Check(a==b,map+" differs at "+x+","+y+": "+why+" / "+other);}
                 Check(free>200,map+" has hardly any room: "+free);
@@ -137,9 +137,29 @@ namespace FrostMaze.Tests
             Check(crossed,"nobody used the sandbar");
             var g=w.Grid;var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<6;i++){g.Tide(i%2==0);w.Navigation.Get(new V2(32,8.5f),.2f);}Console.WriteLine($"  tide turn {clock.Elapsed.TotalMilliseconds/6:0}ms");
         }
+        /// <summary>The moat bites walkers that come close, half a life at a time, rests in between, and leaves flyers and bosses standing.</summary>
+        public static void Moat()
+        {
+            World Keep(Action<Scenario> change=null){var c=RemakeRules.Apply(MapCases.Load("keep"));change?.Invoke(c);var q=new World(c,new MatchOptions{AutomaticWaves=false});q.TowersFire=false;return q;}
+            var w=Keep();Check(w.LaneCount==2&&w.Config.Factions.Length==4&&w.Config.Catalog.Length==24&&w.Crocs.Length==8,"Kingsmaw roster");
+            for(int f=0;f<4;f++){var set=w.Config.Factions[f].Designs.Select(d=>w.Config.Catalog[d]).ToArray();Check(set.Any(t=>t.Spec.TargetsAir&&!t.Spec.TargetsGround)&&set.Any(t=>t.Spec.Damage<=0)&&set.Any(t=>t.Spec.TargetsGround&&t.Spec.TargetsAir),"order "+f+" lacks a role");}
+            foreach(var c in w.Crocs)Check(w.Config.LayoutRows[63-(int)c.At.Y][(int)c.At.X]=='w'&&!w.CanBuild((int)c.At.X,(int)c.At.Y,out _),"a crocodile on dry land");
+            var roads=new MazeSurvey(w.Config).Measure();Check(roads.All(r=>!r.Sealed)&&Math.Abs(roads[0].Seconds-roads[1].Seconds)<.6f,"uneven roads "+roads[0].Seconds+" "+roads[1].Seconds);
+            w.StartWave();var last=new long[8];var health=new Dictionary<int,float>();int bites=0;
+            for(int i=0;i<30*120&&w.WaveActive&&!w.Finished;i++){
+                health.Clear();foreach(var e in w.Enemies)health[e.Id]=e.Health;w.Step();
+                for(int k=0;k<8;k++){var c=w.Crocs[k];if(c.LastBite!=w.Tick)continue;bites++;Check(last[k]==0||w.Tick-last[k]>World.CrocRest,"bit again without resting");last[k]=w.Tick;Check(V2.Distance(c.Prey,c.At)<=World.CrocReach,"bit out of reach");
+                    if(health.TryGetValue(c.Victim,out float before)){float max=w.Listed(0).Health;Check(c.Swallowed==(before<=max*.5f+.01f),"swallowed the wrong creep");}}
+            }
+            Check(bites>=10&&w.Crocs.Sum(c=>c.Bites)==bites&&w.Crocs.Any(c=>c.Eaten>0)&&w.Killed==w.Crocs.Sum(c=>c.Eaten),"bites "+bites+" kills "+w.Killed);
+            // Flyers cross untouched.
+            w=Keep(c=>c.Waves[0]=c.Waves[7].Flying?c.Waves[7]:c.Waves.First(q=>q.Flying&&q.Chief==null||q.Flying));w.StartWave();for(int i=0;i<30*60&&w.WaveActive&&!w.Finished;i++)w.Step();Check(w.Crocs.All(c=>c.Bites==0||w.Listed(0).Chief!=null),"a flyer was bitten");
+            // A boss only loses a mouthful.
+            w=Keep(c=>{var b=c.Waves[4].Chief;c.Waves[0]=new WaveSpec{Name=b.Name,Count=1,Health=1000,Speed=1.4f,Trait=Trait.Charger};});w.StartWave();for(int i=0;i<30*120&&w.WaveActive&&!w.Finished&&w.Crocs.All(c=>c.Bites==0);i++)w.Step();var bitten=w.Crocs.First(c=>c.Bites>0);Check(!bitten.Swallowed&&w.Enemies.Any(e=>Math.Abs(e.Health-970)<.1f),"a boss was half eaten");
+        }
         public static void ScoutAdvice()
         {
-            foreach(string map in new[]{"iron","winter","sun","salt","gloam"}) for(int f=0;f<(map=="iron"?8:4);f++) {
+            foreach(string map in new[]{"iron","winter","sun","salt","gloam","keep"}) for(int f=0;f<(map=="iron"?8:4);f++) {
                 var c=RemakeRules.Apply(MapCases.Load(map));var w=new World(c,new MatchOptions{Factions=new[]{f,0,0,0},AutomaticWaves=false});w.Players[0].Gold=9999;var names=Enumerable.Range(0,w.LaneCount).Select(i=>"Road "+i).ToArray();
                 Advisor Ask(){var survey=new MazeSurvey(c);survey.Arrange(w.Grid.Towers.Select(t=>new V2(t.CellX,t.CellY)));return new Advisor(w,names).Study(survey.Measure());}
                 var first=Ask();Check(first.Tips[0].Need==Need.Guns&&first.Tips[0].Urgent&&first.Roads.All(r=>r==Grade.Weak),"an empty field should be called weak");

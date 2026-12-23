@@ -44,7 +44,7 @@ public sealed partial class Fx : MultiMeshInstance3D
     void Impact(Vector3 at, Element e, float splash, bool slow)
     {
         var c = Cast.Tint[(int)e]; int n = splash > 0 ? 14 : 5; float k = splash > 0 ? 1.5f : .8f; float room = Room(at); Puff(S.Flash, at, default, .13f, .55f * k, .8f, Dim(Hot(c), room), Fade(c)); Puff(S.Glow, at, default, .24f, .8f * k, .7f, Fade(c, .6f * room), Fade(c));
-        S bit = e switch { Element.Ice => S.Shard, Element.Nature => S.Leaf, Element.Air => S.Feather, Element.Water => S.Drop, Element.Magic => S.Star, Element.Earth or Element.Beasts => S.Chip, Element.Spirits => S.FlameB, _ => S.Spark };
+        S bit = e switch { Element.Ice => S.Shard, Element.Nature => S.Leaf, Element.Air => S.Feather, Element.Water => S.Drop, Element.Magic or Element.Jest => S.Star, Element.Glass => S.Shard, Element.Maw => S.Drop, Element.Siege => S.Chip, Element.Earth or Element.Beasts => S.Chip, Element.Spirits => S.FlameB, _ => S.Spark };
         bool solid = bit is S.Leaf or S.Chip or S.Feather or S.Drop; for (int i = 0; i < n; i++) { var v = Dir(.8f) * R(1.2f, 3.2f) * (splash > 0 ? 1.25f : .8f); bool streak = bit == S.Spark; Puff(bit, at, v, R(.25f, .6f), streak ? .06f : R(.10f, .20f) * (splash > 0 ? 1.2f : .9f), -.1f, solid ? new(c.R * .9f, c.G * .9f, c.B * .9f) : Hot(c), Fade(c), solid ? 0 : 1, solid || streak ? 5f : 1.5f, 1.8f, R(-6, 6), streak ? v * .07f : default); }
         if (splash > 0)
         {
@@ -71,7 +71,7 @@ public sealed partial class Fx : MultiMeshInstance3D
             var s = shots[i]; s.T += dt; float t = Math.Min(1, s.T / s.Dur); var p = s.From.Lerp(s.To, t); p.Y += s.Lob * 4 * t * (1 - t) * .5f; var c = Cast.Tint[(int)s.E]; var d = p - s.Last; float len = d.Length();
             if (len > .001f)
             {
-                var dir = d / len; float big = s.Kind == 1 ? 1.35f : 1; bool solid = s.E is Element.Earth or Element.Beasts or Element.Nature or Element.Tech && s.Kind == 1;
+                var dir = d / len; float big = s.Kind == 1 ? 1.35f : 1; bool solid = s.E is Element.Earth or Element.Beasts or Element.Nature or Element.Siege or Element.Tech && s.Kind == 1;
                 for (float q = 0; q < len; q += .16f) { var at = s.Last + dir * q; Puff(S.Glow, at, Dir() * .1f, .16f, .17f * big, -.08f, Fade(c, .7f), Fade(c)); if (s.Kind == 1 && rng.Next(2) == 0) Puff(S.SmokeA, at, Dir() * .15f, .4f, .16f, .3f, new(.5f, .5f, .5f, .28f), new(.5f, .5f, .5f, 0), 0); }
                 if (solid) Puff(S.Chip, p, default, .001f, .30f * big, 0, new(c.R * .7f, c.G * .7f, c.B * .7f), c, 0); else { Puff(S.Glow, p, default, .001f, .30f * big, 0, Hot(c, 1.3f), Hot(c, 1.3f)); if (s.Kind == 0) Puff(S.Spark, p - dir * .16f, default, .001f, .13f, 0, Hot(c), Hot(c), 1, 0, 0, 0, dir * .55f); else if (s.E is Element.Fire or Element.Dragons) Puff(S.FlameA, p, default, .12f, .42f, 0, new(1.4f, .7f, .2f), new(1, .2f, 0, 0)); }
             }

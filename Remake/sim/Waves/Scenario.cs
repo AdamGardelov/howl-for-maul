@@ -55,6 +55,8 @@ namespace FrostMaze.Simulation
         /// <summary>Waves, counted from 0, that find the shallows ("~") dry. Past the campaign it is every third.</summary>
         public int[] LowTides = new int[0];
         public bool LowTide(int wave)=>LowTides.Length>0&&(wave<Waves.Length?Array.IndexOf(LowTides,wave)>=0:wave%3==1);
+        /// <summary>Where crocodiles lie in the moat.</summary>
+        public V2[] Dens = new V2[0];
         public Fence[] Fences = new Fence[0];
         public TerrainBlock[] Terrain = new TerrainBlock[0];
         public string Name = "Maze Lab";
