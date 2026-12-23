@@ -1,0 +1,87 @@
+# Howl for Maul: the Blender remake
+
+A new client for Howl for Maul. Every model is sculpted by Blender scripts, the game runs on Godot 4.7 (.NET), and the rules are the remake's own copy of the original simulation. The Unity project outside this folder is untouched.
+
+## Play
+
+[Download a build](https://github.com/AdamGardelov/howl-for-maul/releases), or export one (see Commands) and run `Builds/linux/HowlForMaul.x86_64` or `Builds/windows/HowlForMaul.exe`. Keep the data folder beside it.
+Network play is by address: one player hosts, the others type the host's address. Default port 47777. There are no relay codes.
+
+## Maps
+
+| Map | What sets it apart |
+| --- | --- |
+| Ironfold | Four forest roads, eight orders of seven towers, lumber and champions |
+| Rimewatch | Three frozen roads, four orders of five towers |
+| Sunscar | Three canyons into one basin, four orders of six towers. Towers on the rock ledges reach 1.25 tiles further and never block the road |
+| Saltmere | Two long beaches round a tidal bay, four orders of six towers. On five announced waves the tide goes out and creeps take the short way over the sandbar, which can be built on at any time |
+| Gloamroot | Two roads into one ring round a giant old tree, four orders of six towers. Creeps pass the tree's west side twice. Towers touching the glowing flowers fire a quarter faster |
+
+## Controls
+
+| Input | What it does |
+| --- | --- |
+| 1 to 7, then click or drag | Pick a tower, then place one or a whole wall. Slanted drags make diagonals |
+| Right click | Walk there, on the ground or on the minimap |
+| Space | Go to the builder. Hold to follow |
+| Q and E | Turn the camera. Backspace faces north |
+| W A S D, wheel, middle button | Move, zoom and drag the camera. End shows the whole map |
+| U, X, Z | Upgrade, sell, undo |
+| B | Mirror building: what you build on one side also goes up on the other. Choosing a tower chooses its twin, so upgrades and sales reach both |
+| F | Change what the selected towers shoot first |
+| L or Enter | Launch the wave. With friends, Enter opens chat |
+| P, - and = | Pause, change speed |
+| T, Tab | Show the creeps' road, show damage by tower |
+| G or Alt + click | Mark a spot for everyone |
+| H, F11 | Hide the HUD, switch fullscreen |
+
+Options holds window mode, graphics quality, vertical sync, HUD size, edge scrolling, weather and volume. Controls in the main menu changes any key.
+
+New here? "Learn to build" teaches the maze in one relaxed match.
+
+## Folders
+
+| Folder | What it holds |
+| --- | --- |
+| `game` | Godot project. Open `game/project.godot` with Godot 4.7.2 .NET |
+| `sim` | The rules: combat, mazes, waves, balance (`sim/Waves/RemakeRules.cs`) |
+| `checks` | Rule tests and the balance bots |
+| `art` | Blender 4.5 scripts that make every model, texture and sound |
+| `package` | Licence texts and the script that packs the downloads |
+| `blender` | Rigged, animated scenes to open and edit in Blender |
+
+## Rules that differ from the original
+
+- Every turn in a maze adds drag, up to 55%. Walkers never fall below 30% pace. Flyers ignore it.
+- Towers that hit both ground and air do half damage to flyers. Dedicated anti-air fires faster.
+- A boss walks one road on waves 5, 10, 15 and 20, each with a trick of its own. A boss at the gate costs 10 lives.
+- Bogwives mend walkers near them, Broodsacks burst into young, and some creeps cannot be slowed or shrug off half of blasts and chains.
+- Towers can aim at the first, strongest, weakest or nearest creep, or at flyers.
+- After wave 20 the match can go on without end. Finish with 20 lives for silver and with none lost for gold.
+- Solo matches are saved between waves. Leaving mid-wave starts that wave again.
+- Friends can send each other gold.
+- The builder finishes nearby plans before crossing the map.
+- Every map is the same left and right. A test keeps it so, since mirror building depends on it.
+- Weather changes only how the match looks and sounds.
+- The gate breaks in stages as lives are lost, and the land around it dies. Winning heals the land. Bosses crack the arch they come through. This too is only looks and sound.
+- Each tower button glows in the colour of its job and carries its symbol: ember splash, blue anti-air, frost slows, violet chains, earth wall, gold champion. Green, ochre, plum, blood red and navy hit one creep at a time, light to heavy.
+- The scout (V, or Options) says what your defence lacks before each wave, how many of which tower would fix it and on which road. Click a tip to pick that tower and go there. Its judgement is fitted to simulated matches: `--advice iron|winter|sun|salt|gloam` in checks.
+- "Ease detail in big fights" in Options lowers edge smoothing, then resolution, when a fight runs slowly.
+- Bogwives can mend a creep by one full life at most, and creeps wedged together in a gap squeeze past each other.
+- Prices, creep health and difficulty are retuned per element.
+
+## Commands
+
+```bash
+cd checks && dotnet run -c Release                      # all rule tests
+cd checks && dotnet run -c Release -- --balance iron    # a bot plays every element and difficulty
+cd checks && dotnet run -c Release -- --refine iron 8   # fit health and damage to what those matches let through
+cd art && blender -b -P cast/horde.py -- ogre           # rebuild one model into the game
+blender -b -P art/scenes.py -- all                      # refresh the files in blender/
+cd game && godot --headless --export-release Linux      # or Windows
+package/package.sh v0.2.0-playtest.5                    # pack both builds for download
+```
+
+The `.blend` files are made from the game's models. Changes made in them do not flow back into the game: edit the scripts in `art` for that.
+
+Credits and licences: `../THIRD-PARTY-NOTICES.md`.

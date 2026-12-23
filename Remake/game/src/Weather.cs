@@ -1,0 +1,46 @@
+using System;
+using Godot;
+namespace Howl;
+/// <summary>
+/// The sky over a match: calm spells, gusts, passing cloud, rain and thunder, or snowfall and blizzards. It only
+/// changes how things look and sound. The weather drifts one step at a time and closes in when a boss walks.
+/// </summary>
+public sealed partial class Weather : Node3D
+{
+    public Realm Realm = Realm.Ironfold; bool Winter => Realm.Snow; bool Sand => Realm.Sand; bool Rains => !Winter && !Sand; T Pick<T>(T snow, T sand, T rain) => Winter ? snow : Sand ? sand : rain; public float Mist; public Rig Rig; public Fx Fx; public Sound Sound; public Landscape Land; public int Seed = 1, AtLeast = -1, Force = -1; public float Wind = .7f, Cloud = .2f, Fall, Wet, Clock; public bool Snap; public float Dread; public int Level { get; private set; } = 1;
+    public string Now => Realm.Skies[Level].Name;
+    ShaderMaterial mat; MultiMeshInstance3D drops; Vector3 drift; float windTime, flash, nextBolt = 6, thunderIn = -1, leaf, splash, haze, gust; Vector2 sky; readonly Random rng = new(3); AudioStreamPlayer rain, gale; float sunBase, ambBase, fogBase, expBase; Color sunTint, backBase; const int Count = 5200; bool first = true;
+    public override void _Ready()
+    {
+        var sh = GD.Load<Shader>("res://shaders/downfall.gdshader"); mat = new ShaderMaterial { Shader = sh, RenderPriority = 3 }; var q = new QuadMesh { Size = Vector2.One, Material = mat }; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = q, InstanceCount = Count };
+        for (int i = 0; i < Count; i++) { mm.SetInstanceTransform(i, Transform3D.Identity); mm.SetInstanceCustomData(i, new((float)rng.NextDouble(), (float)rng.NextDouble(), (float)rng.NextDouble(), (i + .5f) / Count)); }
+        AddChild(drops = new MultiMeshInstance3D { Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new Vector3(-120, -100, -200), new Vector3(320, 200, 320)) }); mat.SetShaderParameter("round", Winter ? 1f : 0f); mat.SetShaderParameter("tint", Pick(new Color(.95f, .97f, 1, .85f), new Color(.93f, .74f, .48f, .34f), new Color(.72f, .80f, .90f, .38f)));
+        sunBase = Lighting.Sun.LightEnergy; sunTint = Lighting.Sun.LightColor; ambBase = Lighting.now.AmbientLightEnergy; fogBase = Lighting.now.FogDensity; expBase = Lighting.now.TonemapExposure; backBase = Lighting.now.BackgroundColor;
+        AddChild(rain = new AudioStreamPlayer { Bus = "Air", VolumeDb = -80 }); AddChild(gale = new AudioStreamPlayer { Bus = "Air", VolumeDb = -80 }); if (!Sound.Mute) { if (Rains) { rain.Stream = Sound.Loop("amb_rain"); rain.Play(); } gale.Stream = Sound.Loop("amb_gale"); gale.Play(); }
+    }
+    /// <summary>Sunscar slides between noon and a long golden evening, every eight minutes or so.</summary>
+    float Evening => Sand && Settings.Weather ? Mathf.SmoothStep(.35f, .9f, .5f - .5f * MathF.Cos(Clock / 480 * MathF.Tau)) : 0;
+    static float Hash(int a, int b) { uint h = (uint)(a * 374761393 + b * 668265263); h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) & 0xffff) / 65535f; }
+    /// <summary>A walk through the five kinds of sky, the same for everyone who shares the seed.</summary>
+    int Scheduled() { int seg = (int)(Clock / 55), at = 1; for (int i = 1; i <= seg; i++) { float r = Hash(i, Seed); at = Math.Clamp(at + (r < .30f ? -1 : r < .78f ? 1 : 0), 0, 4); if (at == 4 && Hash(i, Seed + 9) < .4f) at = 3; } return at; }
+    public void Tick(float dt)
+    {
+        if (dt <= 0) return; Clock += dt; Level = !Settings.Weather ? 0 : Force >= 0 ? Force : Math.Max(Scheduled(), AtLeast); var want = Realm.Skies[Level]; float k = (first || Snap) && Force >= 0 ? 1 : 1 - MathF.Exp(-dt / (AtLeast >= 3 ? 3.5f : 9)); first = Snap = false;
+        Wind = Mathf.Lerp(Wind, want.Wind, k); Cloud = Mathf.Lerp(Cloud, want.Cloud, k); Fall = Mathf.Lerp(Fall, want.Fall, k); Mist = Mathf.Lerp(Mist, want.Mist, k); Wet = !Rains ? 0 : Mathf.MoveToward(Wet, Math.Min(1, Fall * 1.6f), dt * (Fall * 1.6f > Wet ? .10f : .022f)); if (k >= 1) Wet = !Rains ? 0 : Math.Min(1, Fall * 1.6f);
+        gust = Wind * (.72f + .30f * MathF.Sin(windTime * .45f) + .22f * MathF.Sin(windTime * 1.07f + 1)); windTime += dt * (.65f + .55f * Wind); sky += new Vector2(.020f, .007f) * dt * (.5f + Wind); var blow = new Vector3(gust * 1.5f, 0, gust * .45f); Fx.Wind = blow;
+        RenderingServer.GlobalShaderParameterSet("wind_power", Math.Max(.1f, gust)); RenderingServer.GlobalShaderParameterSet("wind_time", windTime); RenderingServer.GlobalShaderParameterSet("sky_wet", Wet); RenderingServer.GlobalShaderParameterSet("clouds", new Vector3(sky.X, sky.Y, Cloud));
+        // Light: a closed sky takes the sun, softens the shade and lets every lantern and spell stand out.
+        float shut = Mathf.SmoothStep(.55f, 1, Cloud), storm = Mathf.SmoothStep(.55f, 1, Fall); flash = Math.Max(0, flash - dt * 3.2f); float spark = flash > 0 ? flash * (.55f + .45f * MathF.Sin(Clock * 70)) : 0; Lighting.Sun.LightEnergy = sunBase * (1 - (Winter ? .50f : .62f) * shut - .10f * storm) * (1 - .30f * Dread) * (1 - .12f * Evening) + spark * 3.6f; Lighting.Sun.LightColor = sunTint.Lerp(Pick<Color>(new(.95f, .95f, .97f), new(1, .72f, .42f), new(.80f, .88f, 1)), shut * .75f).Lerp(new(1, .60f, .30f), Evening * .6f).Lerp(Winter ? new(.72f, .80f, 1) : new(1, .74f, .62f), Dread * .6f).Lerp(new(.80f, .88f, 1), Math.Min(1, spark)); var e = Lighting.now; e.AmbientLightEnergy = ambBase * (1 - .06f * shut - .10f * storm) + spark * .8f; e.FogDensity = fogBase + (Pick(.0042f, .0040f, .0022f)) * Fall * Fall + .0062f * Mist; e.TonemapExposure = expBase * (1 + .07f * shut); e.BackgroundColor = backBase.Lerp(Pick<Color>(new(.50f, .55f, .62f), new(.74f, .56f, .37f), new(.16f, .19f, .21f)), Sand ? storm : shut);
+        float far = Rig.Distance, wide = Mathf.Clamp(far * 1.75f, 26, 96), size = Mathf.Clamp(far / 20, .75f, 2.4f); var v = Winter ? new Vector3(blow.X * 1.5f + .2f, -1.5f - .6f * Wind, blow.Z * 1.5f + .1f) : Sand ? new Vector3(blow.X * 2.6f + 1, -.5f, blow.Z * 2.6f) : new Vector3(blow.X * 1.7f, -17, blow.Z * 1.7f); drift += v * dt; float many = Settings.Quality == 0 ? .45f : 1; drops.Visible = Fall > .02f;
+        mat.SetShaderParameter("focus", new Vector3(Rig.Focus.X, 0, -Rig.Focus.Y)); mat.SetShaderParameter("box", new Vector3(wide, Pick(9, 7, 13), wide)); mat.SetShaderParameter("drift", drift); mat.SetShaderParameter("dir", v.Normalized()); mat.SetShaderParameter("amount", Fall * many); mat.SetShaderParameter("t", Clock); float streak = Winter ? .075f * size * (1 + .9f * Math.Max(0, Wind - 1.3f)) : Sand ? .42f * size : .62f * size; mat.SetShaderParameter("len", streak); mat.SetShaderParameter("wide", Winter ? .075f * size : .016f * size);
+        Vector3 Near(float y) => new(Rig.Focus.X + ((float)rng.NextDouble() - .5f) * far * 1.3f, y, -Rig.Focus.Y + ((float)rng.NextDouble() - .5f) * far * 1.1f); Color none(Color c) => new(c, 0);
+        if (Mist > .15f) for (haze += dt * 7 * Mist; haze > 1; haze--) { var at = Near(0) - blow; at.Y = Math.Max(Land.Height(at.X, -at.Z), 0) + R(.25f, .9f); var c = new Color(.80f, .87f, .90f, .11f * Mist); Fx.Puff(rng.Next(2) == 0 ? Fx.S.SmokeA : Fx.S.SmokeB, at, blow * .4f, 5.5f, 2.2f * size, .8f, none(c), c, 0, 0, .05f, .1f); }
+        if (Sand && Fall > .1f) for (splash += dt * 13 * Fall; splash > 1; splash--) { var at = Near(0) - blow * 1.6f; at.Y = Land.Height(at.X, -at.Z) + .4f; var c = new Color(.90f, .69f, .44f, .10f + .12f * Fall); Fx.Puff(rng.Next(2) == 0 ? Fx.S.SmokeA : Fx.S.SmokeB, at, blow * 1.9f, 2.4f, 1.1f * size, 1.3f, none(c), c, 0, 0, .1f, .3f); }
+        if (Rains && Fall > .15f) for (splash += dt * 70 * Fall; splash > 1; splash--) { var at = Near(0); float g = Land.Height(at.X, -at.Z), w = Land.Water(at.X, -at.Z); at.Y = Math.Max(g, w) + .03f; var c = new Color(.75f, .82f, .9f, .5f); Fx.Puff(Fx.S.Glow, at, new(0, .9f, 0), .16f, .07f * size, .10f, c, none(c), 0, 5); }
+        for (leaf += dt * Math.Max(0, gust - .85f) * (Pick(9, 7, 6)); leaf > 1; leaf--) { var at = Near(.4f + (float)rng.NextDouble() * 1.8f) - blow * 1.2f; if (!Rains || Realm.Sea) { var c = Realm.Sea ? new Color(.86f, .93f, .95f, .10f) : Sand ? new Color(.92f, .74f, .50f, .15f) : new Color(.90f, .95f, 1, .16f); Fx.Puff(Fx.S.SmokeA, at with { Y = .25f }, blow * 1.5f, 1.8f, .5f, .9f, none(c), c, 0, 0, .1f); } else { var c = rng.Next(3) == 0 ? new Color(.62f, .42f, .16f) : new Color(.36f, .48f, .16f); Fx.Puff(Fx.S.Leaf, at, blow * 1.7f + new Vector3(0, .3f, 0), 2.6f, .13f, 0, c, none(c), 0, .22f, .1f, 5); } }
+        if (Rains && Level == 4 && Fall > .7f && (nextBolt -= dt) <= 0) { nextBolt = 7 + (float)rng.NextDouble() * 13; Strike(); } if (thunderIn > 0 && (thunderIn -= dt) <= 0) Sound.Play(rng.Next(2) == 0 ? "thunder_a" : "thunder_b", default, .8f, true);
+        if (Sound.Mute) return; float loud = Sound.Volume * Sound.Distant; rain.VolumeDb = Mathf.LinearToDb(Math.Max(.0001f, loud * Fall * .9f)); gale.VolumeDb = Mathf.LinearToDb(Math.Max(.0001f, loud * Math.Clamp((gust - .7f) * .55f, 0, 1))); gale.PitchScale = .85f + .16f * Math.Min(2, gust);
+    }
+    float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+    public void Strike() { flash = 1; thunderIn = .35f + (float)rng.NextDouble() * 1.3f; }
+}

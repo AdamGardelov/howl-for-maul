@@ -1,0 +1,18 @@
+HOWL FOR MAUL
+
+Extract the whole archive first and keep every file together.
+
+  Linux    run ./HowlForMaul.x86_64
+  Windows  open HowlForMaul.exe
+           It is not signed, so Windows may show a warning before the first start.
+
+New here? Pick "Learn to build" in the main menu.
+Keys are listed under Controls, and any of them can be changed there.
+Graphics quality and window mode are under Options.
+
+PLAYING TOGETHER
+Everyone needs the same version. Pick "Play on your network". One player hosts,
+the others type the host's address. The port is 47777 (TCP). Over the internet,
+the host has to forward that port, or everyone joins the same Tailscale network.
+
+Music by Scott Buckley, CC BY 4.0. See THIRD-PARTY-NOTICES.md.
