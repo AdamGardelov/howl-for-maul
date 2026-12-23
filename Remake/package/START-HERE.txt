@@ -14,8 +14,9 @@ Keys are listed under Controls, and any of them can be changed there.
 Graphics quality and window mode are under Options.
 
 PLAYING TOGETHER
-Everyone needs the same version. Pick "Play on your network". One player hosts,
-the others type the host's address. The port is 47777 (TCP). Over the internet,
-the host has to forward that port, or everyone joins the same Tailscale network.
+Everyone needs the same version. Pick "Play with friends". One player hosts, and
+the match shows up in the others' list by itself, on the same network or when
+everyone is on the same Tailscale network. If it does not, type the host's
+address. The port is 47777 (TCP, and UDP for the list on your own network).
 
 Music by Scott Buckley, CC BY 4.0. See THIRD-PARTY-NOTICES.md.

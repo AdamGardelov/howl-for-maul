@@ -5,7 +5,8 @@ A new client for Howl for Maul. Every model is sculpted by Blender scripts, the 
 ## Play
 
 [Download a build](https://github.com/AdamGardelov/howl-for-maul/releases), or export one (see Commands) and run `Builds/linux/HowlForMaul.x86_64` or `Builds/windows/HowlForMaul.exe`. Keep the data folder beside it.
-Network play is by address: one player hosts, the others type the host's address. Default port 47777. There are no relay codes.
+From a clone on Linux, `./play.sh` in the root folder fetches what is missing, builds the game and starts it.
+Network play: one player hosts, and the match shows up in the others' list. The list asks the computers that Tailscale says are online, and calls out on the local network (TCP and UDP port 47777). An address can also be typed. There are no relay codes.
 
 ## Maps
 
@@ -16,7 +17,18 @@ Network play is by address: one player hosts, the others type the host's address
 | Sunscar | Three canyons into one basin, four orders of six towers. Towers on the rock ledges reach 1.25 tiles further and never block the road |
 | Saltmere | Two long beaches round a tidal bay, four orders of six towers. On five announced waves the tide goes out and creeps take the short way over the sandbar, which can be built on at any time |
 | Gloamroot | Two roads into one ring round a giant old tree, four orders of six towers. Creeps pass the tree's west side twice. Towers touching the glowing flowers fire a quarter faster |
-| Kingsmaw | Two drawbridges into a castle and round its moat, four orders of six towers. Each crocodile bites a passing creep for half its life, then rests 8 seconds |
+| Kingsmaw | Two drawbridges into a castle and round its moat, four orders of six towers. Each crocodile bites a passing creep for half its life, or a small piece of a giant, then rests 8 seconds |
+
+Every map also has its own order of waves, one creature that lives nowhere else, and its own boss tricks:
+
+| Map | The nature of its host | Its own creature | The bosses' tricks, waves 5, 10, 15 and 20 |
+| --- | --- | --- | --- |
+| Ironfold | Mixed. Two-way towers do 35% to flyers | War Drummers hurry everything near them along | Charges, hatches young, carries a shield, howls towers silent |
+| Rimewatch | Thick fur: slows take 35% of their hold. Few flyers | Cold Bearers halve the pace of towers near them | Shield, charge, young, breaks into three giants |
+| Sunscar | Walkers go 60% faster, and slows hold twice as well | Dune Moles dig past your guns | Young, charge, rises after its first death, digs |
+| Saltmere | Shells take 3 (wave 1) to 10 (wave 20) direct hits to crack, half as many on swarms and twice as many on giants. Blasts and chains do 20% past their target | Wreck Hermits hide in their shells when half dead | Charge, shield, young, washes slows away and shields its company |
+| Gloamroot | Flyers from wave 3 to 20. Two-way towers do 20% to them | Gloam Shades are only seen up close | Young, howl, charge, rises after its first death |
+| Kingsmaw | Plate takes 3 (wave 1) to 30 (wave 20) off every hit | Powder Rats blow up where they die and silence towers | Shield, young, charge, bites towers silent and heals from it |
 
 ## Controls
 
@@ -54,7 +66,7 @@ New here? "Learn to build" teaches the maze in one relaxed match.
 ## Rules that differ from the original
 
 - Every turn in a maze adds drag, up to 55%. Walkers never fall below 30% pace. Flyers ignore it.
-- Towers that hit both ground and air do half damage to flyers. Dedicated anti-air fires faster.
+- Towers that hit both ground and air do half damage to flyers, or less where the map says so. Dedicated anti-air fires faster.
 - A boss walks one road on waves 5, 10, 15 and 20, each with a trick of its own. A boss at the gate costs 10 lives.
 - Bogwives mend walkers near them, Broodsacks burst into young, and some creeps cannot be slowed or shrug off half of blasts and chains.
 - Towers can aim at the first, strongest, weakest or nearest creep, or at flyers.
@@ -71,6 +83,8 @@ New here? "Learn to build" teaches the maze in one relaxed match.
 - Bogwives can mend a creep by one full life at most, and creeps wedged together in a gap squeeze past each other.
 - The pause menu states the special rule of the map with its exact numbers.
 - Prices, creep health and difficulty are retuned per element.
+- A tower's level shows: gold edges at level 2, lit corners and a glowing band at level 3. Its shots grow with it.
+- One tactic should not win everywhere. `--habits` in checks plays each map's winning mix of towers on all the others.
 
 ## Commands
 

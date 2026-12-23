@@ -47,6 +47,8 @@ namespace FrostMaze.Simulation
         public float Dealt, WaveDealt; public int Kills;
         /// <summary>Seconds it stays silent after a boss's howl.</summary>
         public float Stunned;
+        /// <summary>Seconds it stays frosted, firing at half pace.</summary>
+        public float Chilled;
         public V2 Center => new V2(CellX + Spec.Width * 0.5f, CellY + Spec.Height * 0.5f);
         public V2 Half => new V2(Spec.Width * 0.5f - (1 - Spec.Fill) * 0.5f, Spec.Height * 0.5f - (1 - Spec.Fill) * 0.5f);
     }

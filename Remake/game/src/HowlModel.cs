@@ -45,7 +45,7 @@ public sealed class HowlModel
         var grow = (m.Hi - m.Lo) * (m.Frames > 1 ? .45f : 0f); m.Geo.CustomAabb = new Aabb(m.Lo - grow, m.Hi - m.Lo + grow * 2);
         if (leafy) { m.Foliage = true; m.Material = Leaves(tex is "winter" or "gloam" or "autumn" ? tex : "iron"); m.Geo.SurfaceSetMaterial(0, m.Material); return m; }
         bool skinned = m.Bones > 1 || m.Frames > 1; actor ??= GD.Load<Shader>("res://shaders/actor.gdshader"); prop ??= GD.Load<Shader>("res://shaders/prop.gdshader");
-        m.Material = new ShaderMaterial { Shader = skinned ? actor : prop };
+        m.Material = new ShaderMaterial { Shader = name == "herald_g" ? Veiled() : skinned ? actor : prop };
         foreach (var (u, s) in new[] { ("albedo_tex", "_c"), ("normal_tex", "_n"), ("mask_tex", "_m") }) m.Material.SetShaderParameter(u, GD.Load<Texture2D>("res://textures/models/" + tex + s + ".png"));
         m.Material.SetShaderParameter("micro", GD.Load<Texture2D>("res://textures/world/micro.png"));
         if (!skinned && name.EndsWith("_g") && !name.StartsWith("rift") && !name.StartsWith("gate")) m.Material.SetShaderParameter("dims", 1f); if (!skinned && name.EndsWith("_w")) m.Material.SetShaderParameter("drift", 1f);
@@ -55,6 +55,8 @@ public sealed class HowlModel
         if (skinned) m.Material.SetShaderParameter("anim_tex", ImageTexture.CreateFromImage(Image.CreateFromData(m.Bones * 3, m.Frames, false, Image.Format.Rgbaf, an)));
         m.Geo.SurfaceSetMaterial(0, m.Material); return m;
     }
+    /// <summary>The actor shader for creeps that can be half there. Only they pay for the holes.</summary>
+    static Shader Veiled() => veiled ??= new Shader { Code = actor.Code.Replace("//VEIL", "if (veil > 0.5 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > 0.60) discard;") }; static Shader veiled;
     static readonly Dictionary<string, ShaderMaterial> leaves = new();
     static ShaderMaterial Leaves(string s)
     {
@@ -70,7 +72,7 @@ public sealed class HowlModel
         float f = Math.Max(0, time * 24); if (c.Loop) f %= c.Count; else f = Math.Min(f, c.Count - 1);
         int i = (int)f; int j = c.Loop ? (i + 1) % c.Count : Math.Min(i + 1, c.Count - 1); return (c.Start + i, c.Start + j, f - i);
     }
-    public static float Pack(float hurt, float frost, float glow = 0) => (uint)(Math.Clamp(hurt, 0, 1) * 255) + 256f * (uint)(Math.Clamp(frost, 0, 1) * 255) + 65536f * (uint)(Math.Clamp(glow, 0, 1) * 126);
+    public static float Pack(float hurt, float frost, float glow = 0, bool veiled = false) => (veiled ? 8388608f : 0) + (uint)(Math.Clamp(hurt, 0, 1) * 255) + 256f * (uint)(Math.Clamp(frost, 0, 1) * 255) + 65536f * (uint)(Math.Clamp(glow, 0, 1) * 126);
 }
 
 /// <summary>All live instances of one model, submitted as a single draw.</summary>

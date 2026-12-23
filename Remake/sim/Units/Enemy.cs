@@ -15,11 +15,17 @@ namespace FrostMaze.Simulation
         public WaveSpec Spec;
         public float Health, AttackCooldown;
         public bool Blocked, Exited;
+        /// <summary>Swallowed whole by a crocodile.</summary>
+        public bool Eaten;
         public V2 Destination;
         /// <summary>Road left to the gate, for towers that shoot whoever is furthest along.</summary>
         public float Remaining = float.MaxValue;
         public float Shield, ShieldTime, Haste;
+        /// <summary>Direct hits left before the shell gives.</summary>
+        public int Shell;
         public int Deeds, NextDeed;
+        /// <summary>Ticks left out of every tower's sight, lying still, withdrawn into its shell, and marching to a drum.</summary>
+        public int Under, Down, Tucked, Drummed;
         // When it last used its gift, for the presentation.
         public long LastDeedTick = -1000;
         /// <summary>Health given back by Bogwives. It never passes one full life, so no fight can stall on healing.</summary>

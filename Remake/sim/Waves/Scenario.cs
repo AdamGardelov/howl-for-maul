@@ -9,7 +9,13 @@ namespace FrostMaze.Simulation
         public int KillGold = -1, ClearGold = -1, WoodReward;
         public float SpawnInterval = 0.4f, Health = 50, Speed = 1.9f, Radius = 0.2f, Damage = 12, AttackInterval = 0.6f;
         public bool Flying;
+        /// <summary>Too big for a crocodile to do much about.</summary>
+        public bool Giant;
         public Trait Trait;
+        /// <summary>Taken off every hit, though a fifth of it always gets through.</summary>
+        public float Armour;
+        /// <summary>How many direct hits it takes to crack the shell. Until then nothing gets through, however hard the hit.</summary>
+        public int Shell;
         /// <summary>Lives lost when it reaches the gate.</summary>
         public int Toll = 1;
         /// <summary>Every nth creep of the wave is this one instead.</summary>
@@ -25,8 +31,8 @@ namespace FrostMaze.Simulation
             c.Escort = Escort?.Scaled(health, damage); c.Brood = Brood?.Scaled(health, damage); c.Chief = Chief?.Scaled(health, damage); return c;
         }
     }
-    /// <summary>What sets a creep apart from a plain walker. The last four are bosses.</summary>
-    public enum Trait { None, Mender, Splitter, Unslowed, Hide, Charger, Matron, Shielded, Howler }
+    /// <summary>What sets a creep apart from a plain walker. Drummer to Bomber each belong to one map; from Charger on they are bosses.</summary>
+    public enum Trait { None, Mender, Splitter, Unslowed, Hide, Drummer, Chiller, Burrower, Hermit, Shade, Bomber, Charger, Matron, Shielded, Howler, Shatterer, Digger, Surger, Undying, Devourer }
     [Serializable]
     public sealed class Scenario
     {
@@ -36,6 +42,8 @@ namespace FrostMaze.Simulation
         public bool FreeRevision;
         public float RelaxedHealth=.7f,HardHealth=1.4f;
         public float MixedAirDamage=1; // share of its damage a ground-and-air tower does to flyers
+        /// <summary>What sets a map's whole host apart: how much of a slow takes hold, and how much of a blast or chain reaches those it was not aimed at.</summary>
+        public float SlowShare=1,BlastShare=1;
         public float UpgradeDamage=1.6f; // damage factor of each tower level
         // Drop walkers' intermediate waypoints: every creep takes the shortest open road to the gate,
         // so towers alone shape the maze and no wall can shorten a road by covering a waypoint.

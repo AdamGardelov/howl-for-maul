@@ -1,4 +1,5 @@
 using System;
+using System.Security.Cryptography;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Linq;
@@ -15,9 +16,9 @@ namespace FrostMaze.Simulation.Online
         readonly List<Peer> peers=new List<Peer>();
         readonly ConcurrentQueue<TcpClient> accepted=new ConcurrentQueue<TcpClient>();
         readonly List<Order> orders=new List<Order>();
-        IPacketConnection server;TcpListener listener;volatile bool disposed;volatile string connectError;volatile TcpClient connected;
+        IPacketConnection server;TcpListener listener;System.Net.Sockets.UdpClient beacon;volatile bool disposed;volatile string connectError;volatile TcpClient connected;
         string password="",playerName="",fingerprint="";double clock,accumulator,voteUntil;long frame;
-        int nextId=1;double lastServerMessage;readonly List<Member> members=new List<Member>();
+        readonly int badge=RandomNumberGenerator.GetInt32(int.MaxValue);int nextId=1;double lastServerMessage;readonly List<Member> members=new List<Member>();
         sealed class Peer {public IPacketConnection Link;public int Id=-1;public string Nonce;public double Accepted,LastMessage;public int Rate;public double RateReset;}
         public bool IsHost {get;private set;} public bool IsConnected {get;private set;}
         public int LocalId {get;private set;}=-1;
@@ -40,12 +41,12 @@ namespace FrostMaze.Simulation.Online
             listener=new TcpListener(IPAddress.Any,port);listener.Start(8);Port=((IPEndPoint)listener.LocalEndpoint).Port;
             IsHost=true;IsConnected=true;LocalId=0;members.Add(new Member{Id=0,Name=playerName});
             new Thread(()=>{try{while(!disposed){var socket=listener.AcceptTcpClient();if(accepted.Count>=8)socket.Close();else accepted.Enqueue(socket);}}catch(SocketException){}catch(ObjectDisposedException){}}){IsBackground=true,Name="Howl accept"}.Start();
-            Notice="Lobby open. Share your address and port.";
+            beacon=Finder.Beacon(Port);Notice="Lobby open. Friends on your network can see it.";
         }
         public void Join(string address,int port,string name,string secret){playerName=Clean(name);password=secret??"";Notice="Connecting…";
             new Thread(()=>{TcpClient socket=null;try{socket=new TcpClient();var task=socket.ConnectAsync(address,port);if(!task.Wait(8000))throw new TimeoutException();if(disposed)socket.Close();else connected=socket;}catch(Exception){socket?.Close();connectError="Could not connect. Check the address, port and host reachability.";}}){IsBackground=true,Name="Howl connect"}.Start();}
-        void Accept(IPacketConnection link){if(peers.Count>=8){link.Dispose();return;}var peer=new Peer{Link=link,Nonce=Protocol.Nonce(),Accepted=clock,LastMessage=clock};peers.Add(peer);link.Send(new Packet{Kind=Kind.Challenge,Text=peer.Nonce,Extra=Protocol.Version});}
-        static string Clean(string name){var chars=(name??"").Where(c=>!char.IsControl(c)&&c!='<'&&c!='>').Take(24).ToArray();var clean=new string(chars).Trim();return clean.Length==0?"Player":clean;}
+        void Accept(IPacketConnection link){if(peers.Count>=8){link.Dispose();return;}var peer=new Peer{Link=link,Nonce=Protocol.Nonce(),Accepted=clock,LastMessage=clock};peers.Add(peer);link.Send(new Packet{Kind=Kind.Challenge,Text=peer.Nonce,Extra=Protocol.Version,A=(int)Stage,B=members.Count,C=badge,Flag=password.Length>0,Members=new[]{new Member{Name=playerName},new Member{Name=Map}}});}
+        internal static string Clean(string name){var chars=(name??"").Where(c=>!char.IsControl(c)&&c!='<'&&c!='>').Take(24).ToArray();var clean=new string(chars).Trim();return clean.Length==0?"Player":clean;}
         public void Send(Packet packet){if(disposed)return;if(IsHost)Handle(LocalId,packet);else server?.Send(packet);}
         public void Submit(Order order){Send(new Packet{Kind=Kind.Command,Orders=new[]{order}});}
         public void Update(double delta){if(disposed)return;clock+=Math.Max(0,delta);
@@ -159,6 +160,6 @@ namespace FrostMaze.Simulation.Online
         void BroadcastLobby(){Broadcast(new Packet{Kind=Kind.Lobby,A=(int)Stage,B=(int)(VoteRemaining*1000),C=World==null?1:(int)World.Difficulty,Flag=Paused,Text=Notice,Members=members.ToArray()});if(World!=null)Broadcast(new Packet{Kind=Kind.Speed,A=SpeedIndex});}
         void Broadcast(Packet p){foreach(var peer in peers)if(peer.Id>=0&&!peer.Link.Closed)peer.Link.Send(p);}
         void Fail(string message){Paused=true;Failure=Notice=message;Dispose();}
-        public void Dispose(){if(disposed)return;disposed=true;IsConnected=false;server?.Dispose();connected?.Close();listener?.Stop();foreach(var p in peers)p.Link.Dispose();while(accepted.TryDequeue(out var s))s.Close();}
+        public void Dispose(){if(disposed)return;disposed=true;IsConnected=false;server?.Dispose();connected?.Close();listener?.Stop();beacon?.Dispose();foreach(var p in peers)p.Link.Dispose();while(accepted.TryDequeue(out var s))s.Close();}
     }
 }

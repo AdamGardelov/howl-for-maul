@@ -11,11 +11,34 @@ namespace FrostMaze.Simulation
         public const float MendReach=2.4f,MendShare=.05f,HowlReach=5.5f,HowlSilence=1.8f,HideBlock=.5f,ShieldShare=.07f;
         public const int MendTicks=30,BroodTicks=150,ShieldTicks=270,HowlTicks=300;
         public int Bounty(WaveSpec spec)=>WaveIndex<0?Config.KillReward:spec.KillGold>=0?spec.KillGold:KillGold(WaveIndex);
+        // What the creeps and last bosses of single maps do.
+        public const float DrumReach=2.8f,DrumPace=1.25f,ChillReach=2.6f,ChillPace=.5f,ShadeSight=.6f,TuckBlock=.25f,TuckPace=.4f,BombReach=2.4f,BombSilence=2.5f,DigPace=1.4f,SurgeReach=6,SurgeShare=.25f,RiseShare=.4f,ChewReach=4,ChewSilence=5,ChewShare=.02f,ChewLimit=.3f;
+        public const int BurrowUp=120,BurrowUnder=60,DigUp=150,DigUnder=90,TuckTicks=90,SurgeTicks=240,RiseTicks=75,ChewTicks=210;
         void Deed(Enemy e)
         {
-            if(e.NextDeed==0)e.NextDeed=e.Spec.Trait==Trait.Mender?MendTicks+e.Id%MendTicks:e.Spec.Trait==Trait.Matron?BroodTicks:e.Spec.Trait==Trait.Shielded?90:120;
-            if(e.ShieldTime>0&&(e.ShieldTime-=FixedDelta)<=0)e.Shield=0;
-            switch(e.Spec.Trait) {
+            var kind=e.Spec.Trait;
+            if(e.NextDeed==0)e.NextDeed=kind==Trait.Mender?MendTicks+e.Id%MendTicks:kind==Trait.Matron?BroodTicks:kind==Trait.Shielded?90:kind==Trait.Burrower?45+e.Id*17%BurrowUp:kind==Trait.Drummer||kind==Trait.Chiller?1+e.Id%10:120;
+            switch(kind) {
+                case Trait.Drummer:
+                    if(--e.NextDeed>0)return;e.NextDeed=10;bool heard=false;
+                    foreach(var o in Enemies)if(o!=e&&o.Health>0&&!o.Spec.Flying&&!o.Spec.Boss&&o.Spec.Trait!=Trait.Drummer&&V2.Distance(o.Position,e.Position)<=DrumReach){o.Drummed=15;heard=true;}
+                    if(heard&&Tick-e.LastDeedTick>=60)e.LastDeedTick=Tick;break;
+                case Trait.Chiller:
+                    if(--e.NextDeed>0)return;e.NextDeed=10;bool froze=false;
+                    foreach(var t in Grid.Towers)if(t.Spec.Damage>0&&V2.Distance(t.Center,e.Position)<=ChillReach){t.Chilled=.5f;froze=true;}
+                    if(froze&&Tick-e.LastDeedTick>=60)e.LastDeedTick=Tick;break;
+                case Trait.Burrower:case Trait.Digger:
+                    if(e.Under>0||--e.NextDeed>0)return;bool boss=kind==Trait.Digger;e.Under=boss?DigUnder:BurrowUnder;e.NextDeed=boss?DigUp:BurrowUp;e.LastDeedTick=Tick;break;
+                case Trait.Hermit:if(e.Deeds==0&&e.Health<e.Spec.Health*.5f){e.Deeds=1;e.Tucked=TuckTicks;e.LastDeedTick=Tick;}break;
+                case Trait.Surger:
+                    if(--e.NextDeed>0)return;e.NextDeed=SurgeTicks;e.LastDeedTick=Tick;
+                    foreach(var o in Enemies)if(o!=e&&o.Health>0&&!o.Spec.Flying&&V2.Distance(o.Position,e.Position)<=SurgeReach){o.SlowRemaining=0;o.Shield=o.Spec.Health*SurgeShare;o.ShieldTime=4;}
+                    e.SlowRemaining=0;break;
+                case Trait.Devourer:
+                    if(--e.NextDeed>0)return;Tower prey=null;float near=ChewReach;
+                    foreach(var t in Grid.Towers){float d=V2.Distance(t.Center,e.Position);if(t.Spec.Damage>0&&t.Stunned<=0&&d<near){near=d;prey=t;}}
+                    if(prey==null){e.NextDeed=15;return;}
+                    e.NextDeed=ChewTicks;e.LastDeedTick=Tick;prey.Stunned=ChewSilence;float fed=Math.Min(e.Spec.Health-e.Health,Math.Min(e.Spec.Health*ChewShare,e.Spec.Health*ChewLimit-e.Mended));if(fed>0){e.Health+=fed;e.Mended+=fed;}break;
                 case Trait.Mender:
                     if(--e.NextDeed>0)return;e.NextDeed=MendTicks;bool any=false;
                     foreach(var o in Enemies)if(o!=e&&o.Health>0&&o.Health<o.Spec.Health&&o.Spec.Trait!=Trait.Mender&&!o.Spec.Boss&&o.Mended<o.Spec.Health&&V2.Distance(o.Position,e.Position)<=MendReach){float gain=Math.Min(o.Spec.Health-o.Health,o.Spec.Health*MendShare);o.Health+=gain;o.Mended+=gain;any=true;}
@@ -47,7 +70,20 @@ namespace FrostMaze.Simulation
             }
             return d;
         }
-        bool CanHit(Tower t,Enemy e)=>e.Health>0&&(e.Spec.Flying?t.Spec.TargetsAir:t.Spec.TargetsGround)&&V2.Distance(t.Center,e.Position)<=t.Spec.Range;
+        /// <summary>The fallen that will not lie down, and those that take something with them.</summary>
+        bool Rises(Enemy e)
+        {
+            if(e.Spec.Trait!=Trait.Undying||e.Deeds>0||e.Exited)return false;
+            e.Deeds=1;e.Health=e.Spec.Health*RiseShare;e.Under=e.Down=RiseTicks;e.SlowRemaining=e.Haste=0;e.Velocity=default;e.LastDeedTick=Tick;return true;
+        }
+        void Fall(Enemy e)
+        {
+            if(e.Spec.Trait==Trait.Splitter||e.Spec.Trait==Trait.Shatterer)Hatch(e,e.Spec.Brood.Count);
+            if(e.Spec.Trait==Trait.Bomber&&!e.Eaten)foreach(var t in Grid.Towers)if(V2.Distance(t.Center,e.Position)<=BombReach)t.Stunned=Math.Max(t.Stunned,BombSilence);
+        }
+        /// <summary>Whether shots of any kind can touch it now.</summary>
+        static bool Exposed(Enemy e)=>e.Health>0&&e.Under==0;
+        bool CanHit(Tower t,Enemy e)=>Exposed(e)&&(e.Spec.Flying?t.Spec.TargetsAir:t.Spec.TargetsGround)&&V2.Distance(t.Center,e.Position)<=t.Spec.Range*(e.Spec.Trait==Trait.Shade?ShadeSight:1);
         /// <summary>The creep this tower shoots next. Equals go to whoever arrived first.</summary>
         Enemy Choose(Tower t)
         {
@@ -65,14 +101,18 @@ namespace FrostMaze.Simulation
             }
             return best;
         }
+        /// <summary>What is left of a hit after armour.</summary>
+        public static float Pierce(float damage,WaveSpec v)=>v.Armour<=0?damage:Math.Max(damage*.2f,damage-v.Armour);
         void Hit(Enemy enemy,Tower tower,bool direct)
         {
             var spec=tower.Spec;float d=enemy.Spec.Flying&&spec.TargetsGround?spec.Damage*Config.MixedAirDamage:spec.Damage;
-            if(!direct&&enemy.Spec.Trait==Trait.Hide)d*=HideBlock;
+            if(!direct)d*=enemy.Spec.Trait==Trait.Hide?Math.Min(HideBlock,Config.BlastShare):Config.BlastShare;
+            d=Pierce(d,enemy.Spec);if(enemy.Shell>0){if(direct)enemy.Shell--;d=0;}
+            if(enemy.Tucked>0)d*=TuckBlock;
             if(enemy.Shield>0){float held=Math.Min(enemy.Shield,d);enemy.Shield-=held;d-=held;}
             float real=Math.Min(d,Math.Max(0,enemy.Health));tower.Dealt+=real;tower.WaveDealt+=real;if(enemy.Health>0&&enemy.Health<=d)tower.Kills++;
             enemy.Health-=d;
-            float slow=enemy.Spec.Trait==Trait.Unslowed?0:enemy.Spec.Boss?spec.SlowFraction*.5f:spec.SlowFraction;
+            float slow=enemy.Spec.Trait==Trait.Unslowed?0:enemy.Spec.Boss?spec.SlowFraction*.5f:spec.SlowFraction;slow*=Config.SlowShare;
             if(slow>0&&(enemy.SlowRemaining<=0||slow>=enemy.SlowFraction)) {enemy.SlowFraction=slow;enemy.SlowRemaining=spec.SlowDuration;}
         }
         public bool SetAim(int id,Aim aim)

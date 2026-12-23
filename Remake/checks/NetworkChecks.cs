@@ -172,6 +172,26 @@ static class NetworkChecks
             Console.WriteLine("PASS "+map+" shared automatic waves: first manual, all four speeds, frozen pause, synchronized deadlines, early send and victory");
         }
     }
+    /// <summary>A hosted lobby introduces itself to whoever looks, without giving up a seat, and says when it is full, locked or gone.</summary>
+    static void FriendsNearby()
+    {
+        var (up,own,peers)=Finder.Read("{\"BackendState\":\"Running\",\"Self\":{\"TailscaleIPs\":[\"100.64.0.1\",\"fd7a::1\"]},\"Peer\":{\"a\":{\"Online\":true,\"TailscaleIPs\":[\"fd7a::2\",\"100.64.0.2\"]},\"b\":{\"Online\":false,\"TailscaleIPs\":[\"100.64.0.3\"]},\"c\":{\"Online\":true,\"TailscaleIPs\":null},\"d\":{\"Online\":true,\"TailscaleIPs\":[\"no address\"]}}}");
+        Check(up&&own=="100.64.0.1"&&peers.Length==1&&peers[0]=="100.64.0.2","Tailscale's list was misread");
+        foreach(var bad in new[]{"","{","[]","{\"BackendState\":\"Stopped\"}","{\"BackendState\":\"Running\",\"Peer\":[]}"})Check(Finder.Read(bad).Peers.Length==0,"A bad answer from Tailscale was believed");
+        using(var host=New()) {
+            host.Host("Kingsmaw","<b>Host</b>","secret",0);
+            using(var f=new Finder(host.Port,()=>new[]{"127.0.0.1","127.0.0.1","192.0.2.1"})) {
+                OpenGame Wait(Func<bool> done){for(int i=0;i<1200&&!done();i++){host.Update(.01);Thread.Sleep(5);}Check(done(),"The finder saw nothing new");return f.Games.FirstOrDefault();}
+                var g=Wait(()=>f.Games.Count>0);Check(f.Games.Count==1&&g.Host=="bHost/b"&&g.Map=="Kingsmaw"&&g.Players==1&&g.Locked&&g.Joinable,"The lobby was described wrongly: "+g.Host+" "+g.Map+" "+g.Players);Check(host.Members.Count==1,"Looking took a seat");
+                using(var guest=New()){guest.Join(g.Address,g.Port,"Guest","secret");for(int i=0;i<600&&!guest.IsConnected;i++){host.Update(.01);guest.Update(.01);Thread.Sleep(2);}Check(guest.IsConnected,"Could not join what was found");Wait(()=>{guest.Update(.01);return f.Games.Any(q=>q.Players==2);});}
+                host.Dispose();Wait(()=>f.Games.Count==0);
+            }
+        }
+        // Whatever else answers on that port is left alone.
+        var stranger=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);stranger.Start();var talk=new Thread(()=>{try{while(true)using(var c=stranger.AcceptTcpClient())c.GetStream().Write(System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 400 Bad Request\r\n\r\n"));}catch(System.Net.Sockets.SocketException){}}){IsBackground=true};talk.Start();
+        using(var f=new Finder(((System.Net.IPEndPoint)stranger.LocalEndpoint).Port,()=>new[]{"127.0.0.1"})){for(int i=0;i<1000&&!f.Looked;i++)Thread.Sleep(5);Check(f.Looked&&f.Games.Count==0,"A stranger was taken for a game");}stranger.Stop();
+        Console.WriteLine("PASS friends nearby: found, described, joined without an address, and gone when closed");
+    }
     static void TeamChat(){using(var host=New())using(var guest=New()) {
         host.Host("Ironfold","Host","chat",0);guest.Join("127.0.0.1",host.Port,"Guest","chat");
         void Pump(int count){for(int i=0;i<count;i++){host.Update(.01);guest.Update(.01);Thread.Sleep(2);}}
@@ -201,5 +221,5 @@ static class NetworkChecks
         Check(StateDigest.Of(host.World)==before&&StateDigest.Of(guest.World)==before,"Chat mutated simulation");
         Console.WriteLine("PASS team chat: authenticated sender, echo, literal text, Unicode length, flood limit, mute, bounded/late-join history and paused match delivery without state mutation");
     }}
-    public static int Run(){try{TeamChat();AutomaticWaveClock();SoloLastStand();WoodFactionCommands();SoloSpeedClocks();Refusals();VotesAndLanes();CapacityAndValidation();Pair("Rimewatch");Pair("Ironfold");Pair("Sunscar");Pair("Saltmere");Pair("Gloamroot");Pair("Kingsmaw");return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
+    public static int Run(){try{FriendsNearby();TeamChat();AutomaticWaveClock();SoloLastStand();WoodFactionCommands();SoloSpeedClocks();Refusals();VotesAndLanes();CapacityAndValidation();Pair("Rimewatch");Pair("Ironfold");Pair("Sunscar");Pair("Saltmere");Pair("Gloamroot");Pair("Kingsmaw");return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
 }

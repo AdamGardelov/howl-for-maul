@@ -403,7 +403,7 @@ namespace FrostMaze.Simulation
             foreach (var other in Enemies)
                 if (other.Spec.Flying == spec.Flying && V2.Distance(position, other.Position) < spec.Radius + other.Spec.Radius + 0.02f)
                     return null;
-            var e = new Enemy { Id = nextEnemy++, Position = position, Lane=lane, Spec = spec, Health = spec.Health };
+            var e = new Enemy { Id = nextEnemy++, Position = position, Lane=lane, Spec = spec, Health = spec.Health, Shell = spec.Shell };
             Enemies.Add(e);
             return e;
         }
@@ -435,7 +435,8 @@ namespace FrostMaze.Simulation
                 }
             foreach (var tower in Grid.Towers)
             {
-                tower.Cooldown = Math.Max(0, tower.Cooldown - FixedDelta);
+                tower.Cooldown = Math.Max(0, tower.Cooldown - (tower.Chilled>0?FixedDelta*ChillPace:FixedDelta));
+                if(tower.Chilled>0)tower.Chilled=Math.Max(0,tower.Chilled-FixedDelta);
                 tower.LastTarget = 0;
                 if(tower.Stunned>0){tower.Stunned-=FixedDelta;continue;}
                 if (!TowersFire || tower.Spec.Damage<=0 || tower.Cooldown > 0)
@@ -443,10 +444,10 @@ namespace FrostMaze.Simulation
                 var e=Choose(tower);if(e==null)continue;
                 Hit(e,tower,true);
                 if(tower.Spec.SplashRadius>0)foreach(var other in Enemies)
-                    if(other!=e&&other.Health>0&&other.Spec.Flying==e.Spec.Flying&&V2.Distance(other.Position,e.Position)<=tower.Spec.SplashRadius)Hit(other,tower,false);
+                    if(other!=e&&Exposed(other)&&other.Spec.Flying==e.Spec.Flying&&V2.Distance(other.Position,e.Position)<=tower.Spec.SplashRadius)Hit(other,tower,false);
                 if(tower.Spec.ChainTargets>0) {
                     int left=tower.Spec.ChainTargets;
-                    foreach(var other in Enemies)if(other!=e&&other.Health>0&&(other.Spec.Flying?tower.Spec.TargetsAir:tower.Spec.TargetsGround)&&V2.Distance(other.Position,e.Position)<=2) {
+                    foreach(var other in Enemies)if(other!=e&&Exposed(other)&&(other.Spec.Flying?tower.Spec.TargetsAir:tower.Spec.TargetsGround)&&V2.Distance(other.Position,e.Position)<=2) {
                         Hit(other,tower,false);Shots.Add(new ShotEvent{Serial=++nextShot,Design=tower.Design,From=e.Position,To=other.Position,Flying=other.Spec.Flying,Chained=true,FromFlying=e.Spec.Flying});if(--left==0)break;
                     }
                 }
@@ -461,6 +462,9 @@ namespace FrostMaze.Simulation
                 var e = Enemies[i];
                 if (e.Health <= 0)
                     continue;
+                if(e.ShieldTime>0&&(e.ShieldTime-=FixedDelta)<=0)e.Shield=0;
+                if(e.Under>0)e.Under--;if(e.Tucked>0)e.Tucked--;if(e.Drummed>0)e.Drummed--;
+                if(e.Down>0){e.Down--;e.Velocity=default;continue;}
                 if(e.Spec.Trait!=Trait.None)Deed(e);
                 var route = RouteFor(e);
                 e.Destination = route[e.Checkpoint];
@@ -517,7 +521,7 @@ namespace FrostMaze.Simulation
                 e.IntendedDirection = toAim.Normalized;
                 e.SlowRemaining=Math.Max(0,e.SlowRemaining-FixedDelta);
                 e.MazeDrag+=Geometry.Clamp(drag-e.MazeDrag,-.6f*FixedDelta,1.2f*FixedDelta);
-                float speed=e.Spec.Speed*Math.Max(MinimumPace,(e.SlowRemaining>0?1-e.SlowFraction:1)*(1-e.MazeDrag))*(e.Haste>0?1.6f:1);
+                float speed=e.Spec.Speed*Math.Max(MinimumPace,(e.SlowRemaining>0?1-e.SlowFraction:1)*(1-e.MazeDrag))*(e.Haste>0?1.6f:e.Drummed>0?DrumPace:1)*(e.Tucked>0?TuckPace:1)*(e.Under>0&&e.Spec.Trait==Trait.Digger?DigPace:1);
                 if(e.Haste>0)e.Haste-=FixedDelta;
                 V2 desired = e.IntendedDirection * speed;
                 V2 separation = new V2();
@@ -557,9 +561,10 @@ namespace FrostMaze.Simulation
                 {
                     if (!Enemies[i].Exited)
                     {
+                        if(Rises(Enemies[i]))continue;
                         Killed++;
                         var dead=Enemies[i];if (Config.Economy) Reward(Bounty(dead.Spec));
-                        Enemies.RemoveAt(i);if(dead.Spec.Trait==Trait.Splitter)Hatch(dead,dead.Spec.Brood.Count);
+                        Enemies.RemoveAt(i);Fall(dead);
                         continue;
                     }
                     Enemies.RemoveAt(i);

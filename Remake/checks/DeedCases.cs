@@ -12,6 +12,19 @@ namespace FrostMaze.Tests
         static World Open(){var w=new World(Scenario.SharedDefense(),new MatchOptions{AutomaticWaves=false});w.Players[0].Gold=99999;return w;}
         static Tower Put(World w,float x,float y,TowerSpec s){var t=w.Grid.Build(x,y,s);Check(t!=null,"tower rejected");return t;}
         static TowerSpec Gun(float damage)=>new TowerSpec{Damage=damage,Range=6,Interval=100};
+        /// <summary>Each map's host has a nature: fur holds off slows, shells hold off blasts, plate stops the first part of a hit, mist birds shrug off two-way towers.</summary>
+        public static void Natures()
+        {
+            World With(Action<Scenario> set){var c=Scenario.SharedDefense();set(c);return new World(c,new MatchOptions{AutomaticWaves=false});}
+            var blast=Gun(20);blast.SplashRadius=2;blast.SlowFraction=.5f;blast.SlowDuration=2;blast.TargetsAir=true;
+            var w=With(c=>{c.BlastShare=.45f;c.SlowShare=.4f;});var near=w.Spawn(new WaveSpec{Health=100},new V2(18.5f,15));var far=w.Spawn(new WaveSpec{Health=100},new V2(19.3f,15));Put(w,18,17,blast.Copy()).Aim=Aim.Nearest;w.Step();
+            Check(near.Health==80&&Math.Abs(far.Health-91)<.01f,"shells took "+(100-near.Health)+" and "+(100-far.Health));Check(Math.Abs(near.SlowFraction-.2f)<.001f,"fur was slowed "+near.SlowFraction);
+            w=Open();var plated=w.Spawn(new WaveSpec{Health=100,Armour=12},new V2(18,15));Put(w,18,17,Gun(20));w.Step();Check(plated.Health==92,"plate let through "+(100-plated.Health));
+            w=Open();plated=w.Spawn(new WaveSpec{Health=100,Armour=50},new V2(18,15));Put(w,18,17,Gun(20));w.Step();Check(plated.Health==96,"a light hit did "+(100-plated.Health));
+            w=Open();var shelled=w.Spawn(new WaveSpec{Health=100,Shell=2},new V2(18,15));var quick=Gun(20);quick.Interval=.1f;Put(w,18,17,quick);for(int i=0;i<30&&shelled.Shell>0;i++){Check(shelled.Health==100,"a shell let a hit through");w.Step();}Check(shelled.Shell==0&&shelled.Health==100,"the shell held");for(int i=0;i<4;i++)w.Step();Check(shelled.Health<100,"nothing under the shell");
+            // Two maps never ask for the same thing.
+            var kinds=new HashSet<string>();foreach(var map in new[]{"iron","winter","sun","salt","gloam","keep"}){var c=RemakeRules.Apply(MapCases.Load(map));Check(kinds.Add(c.SlowShare+" "+c.BlastShare+" "+c.MixedAirDamage+" "+c.Waves[19].Armour+" "+c.Waves[0].Shell),map+" has another map's nature");}
+        }
         public static void Traits()
         {
             var w=Open();w.TowersFire=false;var hurt=w.Spawn(new WaveSpec{Health=100},new V2(18,15));hurt.Health=50;w.Spawn(new WaveSpec{Health=100,Trait=Trait.Mender},new V2(18.8f,15));
@@ -31,6 +44,40 @@ namespace FrostMaze.Tests
             foreach(bool iron in new[]{true,false}){var c=Balance.Map(iron);w=new World(c,new MatchOptions{AutomaticWaves=false,Difficulty=Difficulty.Hard});for(int i=0;i<20;i++){var v=w.PreviewWave(i);Check((v.Chief!=null)==(i%5==4),"boss schedule");if(v.Chief!=null)Check(v.Chief.Health>c.Waves[i].Chief.Health,"boss ignores difficulty");}}
             w=new World(Balance.Map(true),new MatchOptions{AutomaticWaves=false});for(int i=0;i<5;i++){Check(w.StartWave(),"wave refused");int want=w.Config.Waves[i].Count*w.LaneCount+(i==4?1:0);Check(w.Pending==want,"pending");bool boss=false;for(int t=0;t<30*300&&w.WaveActive&&!w.Finished;t++){foreach(var e in w.Enemies)e.Health=Math.Min(e.Health,e.Spec.Boss&&t<900?e.Health:t%60==59?0:e.Health);boss|=w.Enemies.Any(e=>e.Spec.Boss);w.Step();}Check(boss==(i==4),"boss missing on wave "+(i+1));Check(!w.WaveActive,"wave never ended");}
             w=new World(Balance.Map(true),new MatchOptions{AutomaticWaves=false});var chief=w.PreviewWave(4).Chief;var gate=w.LaneRoute(0,false).Last();var b=w.Spawn(chief,new V2(gate.X,gate.Y+.7f),0);for(int i=0;i<90&&w.Leaked==0;i++)w.Step();Check(w.Leaked==10,"boss cost "+w.Leaked);
+        }
+        static readonly string[] Everywhere={"iron","winter","sun","salt","gloam","keep"};
+        /// <summary>No two maps may share a wave list, a signature creep or a last boss.</summary>
+        public static void EveryMapItsOwn()
+        {
+            var lists=new HashSet<string>();var gifts=new HashSet<Trait>();var ends=new HashSet<Trait>();
+            foreach(string map in Everywhere) {
+                var c=Balance.Map(map);Check(c.Waves.Length==20,map+" waves");Check(lists.Add(string.Join(",",c.Waves.Select(v=>v.Name))),map+" repeats a wave list");
+                var own=c.Waves.SelectMany(v=>new[]{v,v.Escort}).Where(v=>v!=null&&v.Trait>=Trait.Drummer&&v.Trait<Trait.Charger).Select(v=>v.Trait).Distinct().ToArray();Check(own.Length==1&&gifts.Add(own[0]),map+" signature "+string.Join(",",own));
+                Check(ends.Add(c.Waves[19].Chief.Trait),map+" shares its last boss");Check(c.Waves.Where(v=>v.Chief!=null).Select(v=>v.Chief.Name).Distinct().Count()==4,map+" repeats a boss");
+                Check(c.Waves.Any(v=>v.Flying)&&!c.Waves[0].Flying&&!c.Waves[1].Flying,map+" flyers");foreach(var v in c.Waves)Check(v.Escort==null||v.Escort.Flying==v.Flying&&v.EscortEvery>1,map+" escort");
+            }
+        }
+        /// <summary>The six creeps that live on one map each.</summary>
+        public static void Signatures()
+        {
+            WaveSpec Slow(Trait t,float health=1000)=>new WaveSpec{Health=health,Speed=.1f,Trait=t};
+            var w=Open();w.Spawn(Slow(Trait.Drummer),new V2(18,15));var near=w.Spawn(Slow(Trait.None),new V2(19,15));w.TowersFire=false;for(int i=0;i<20;i++)w.Step();Check(near.Drummed>0,"drum unheard");
+            float Shots(bool cold){var q=Open();q.Spawn(Slow(cold?Trait.Chiller:Trait.None,100000),new V2(18,15));var g=Gun(1);g.Interval=.5f;var t=Put(q,18,17,g);for(int i=0;i<300;i++)q.Step();return t.Dealt;}
+            float warm=Shots(false),numb=Shots(true);Check(numb<warm*.62f&&numb>warm*.4f,"chilled tower dealt "+numb+" of "+warm);
+            w=Open();var mole=w.Spawn(Slow(Trait.Burrower,100000),new V2(18,15));var fast=Gun(1);fast.Interval=.03f;fast.SplashRadius=3;var tower=Put(w,18,17,fast);int hidden=0;for(int i=0;i<720;i++){float was=mole.Health;w.Step();if(mole.Under>0&&mole.Under<World.BurrowUnder){hidden++;Check(mole.Health==was,"hit underground");}}Check(hidden>180&&hidden<300,"underground "+hidden);
+            w=Open();var crab=w.Spawn(Slow(Trait.Hermit),new V2(18,15));w.TowersFire=false;crab.Health=400;w.Step();Check(crab.Tucked>0,"did not withdraw");w.TowersFire=true;Put(w,18,17,Gun(100));w.Step();Check(Math.Abs(crab.Health-375)<.1f,"shell let "+(400-crab.Health)+" through");
+            w=Open();var shade=w.Spawn(Slow(Trait.Shade),new V2(18.5f,12.8f));tower=Put(w,18,17,Gun(100));w.Step();Check(shade.Health==1000,"shade seen from afar");Put(w,18,14,Gun(100));w.Step();Check(shade.Health==900,"shade unseen up close");
+            foreach(bool eaten in new[]{false,true}){w=Open();var bomb=w.Spawn(Slow(Trait.Bomber,10),new V2(18,15));var close=Put(w,18,16,Gun(50));var far=Put(w,22,17,Gun(0));if(eaten){w.TowersFire=false;bomb.Eaten=true;bomb.Health=0;}w.Step();Check(close.Stunned>0!=eaten&&far.Stunned<=0,"powder "+eaten);}
+        }
+        /// <summary>The five new ways a last stand goes.</summary>
+        public static void LastBosses()
+        {
+            WaveSpec Big(Trait t)=>new WaveSpec{Health=1000,Speed=.1f,Trait=t};
+            var w=Open();w.TowersFire=false;var king=w.Spawn(Big(Trait.Undying),new V2(18,15));king.Health=0;w.Step();Check(w.Enemies.Contains(king)&&king.Health==400&&king.Down>0&&w.Killed==0,"stayed dead");w.TowersFire=true;Put(w,18,17,Gun(5000));w.Step();Check(king.Health==400,"hit while down");for(int i=0;i<World.RiseTicks+2;i++)w.Step();king.Health=0;w.Step();Check(w.Killed==1&&!w.Enemies.Contains(king),"rose twice");
+            w=Open();w.TowersFire=false;var ice=Big(Trait.Shatterer);ice.Brood=new WaveSpec{Health=100,Count=3,Toll=3};var giant=w.Spawn(ice,new V2(18,15));giant.Health=0;w.Step();Check(w.Enemies.Count==3&&w.Enemies.All(e=>e.Spec.Toll==3),"left "+w.Enemies.Count);
+            w=Open();w.TowersFire=false;w.Spawn(Big(Trait.Surger),new V2(18,15));var mate=w.Spawn(new WaveSpec{Health=100,Speed=.1f},new V2(19,15));for(int i=0;i<121;i++)w.Step();Check(mate.Shield==25,"no water");for(int i=0;i<125;i++)w.Step();Check(mate.Shield==0,"the water stayed");
+            w=Open();var worm=w.Spawn(Big(Trait.Digger),new V2(18,15));for(int i=0;i<125;i++)w.Step();Check(worm.Under>0,"did not dive");
+            w=Open();w.TowersFire=false;var maw=w.Spawn(Big(Trait.Devourer),new V2(18,15));maw.Health=500;var wall=Put(w,18,16,new TowerSpec{Damage=0});var gun=Put(w,18,17,Gun(5));for(int i=0;i<125;i++)w.Step();Check(gun.Stunned>0&&wall.Stunned<=0&&maw.Health==520,"chewed "+maw.Health);
         }
         public static void Targeting()
         {
@@ -153,6 +200,7 @@ namespace FrostMaze.Tests
             }
             Check(bites>=10&&w.Crocs.Sum(c=>c.Bites)==bites&&w.Crocs.Any(c=>c.Eaten>0)&&w.Killed==w.Crocs.Sum(c=>c.Eaten),"bites "+bites+" kills "+w.Killed);
             // Flyers cross untouched.
+            w=Keep(c=>c.Waves[0]=new WaveSpec{Count=1,Health=1000,Speed=1.4f,Giant=true});w.StartWave();Enemy big=null;for(int i=0;i<30*120&&w.WaveActive&&w.Crocs.All(c=>c.Bites==0);i++){w.Step();big=w.Enemies.FirstOrDefault()??big;}Check(big!=null&&w.Crocs.Any(c=>c.Bites>0)&&w.Enemies.All(e=>e.Health>=1000*(1-World.CrocGiantShare)-.1f),"a giant lost more than a mouthful");
             w=Keep(c=>c.Waves[0]=c.Waves[7].Flying?c.Waves[7]:c.Waves.First(q=>q.Flying&&q.Chief==null||q.Flying));w.StartWave();for(int i=0;i<30*60&&w.WaveActive&&!w.Finished;i++)w.Step();Check(w.Crocs.All(c=>c.Bites==0||w.Listed(0).Chief!=null),"a flyer was bitten");
             // A boss only loses a mouthful.
             w=Keep(c=>{var b=c.Waves[4].Chief;c.Waves[0]=new WaveSpec{Name=b.Name,Count=1,Health=1000,Speed=1.4f,Trait=Trait.Charger};});w.StartWave();for(int i=0;i<30*120&&w.WaveActive&&!w.Finished&&w.Crocs.All(c=>c.Bites==0);i++)w.Step();var bitten=w.Crocs.First(c=>c.Bites>0);Check(!bitten.Swallowed&&w.Enemies.Any(e=>Math.Abs(e.Health-970)<.1f),"a boss was half eaten");
@@ -165,8 +213,8 @@ namespace FrostMaze.Tests
                 var first=Ask();Check(first.Tips[0].Need==Need.Guns&&first.Tips[0].Urgent&&first.Roads.All(r=>r==Grade.Weak),"an empty field should be called weak");
                 foreach(var t in first.Tips)if(t.Design>=0)Check(w.DesignAvailable(t.Design)&&w.RequirementsMet(t.Design),"advised a tower this player cannot build");
                 // Ground-only guns everywhere must still raise the alarm once flyers are next.
-                c.Waves[0]=c.Waves[4];var d=c.Factions[f].Designs.First(k=>c.Catalog[k].Spec.Damage>0&&c.Catalog[k].Spec.TargetsGround);var blind=c.Catalog[d].Spec.Copy();blind.TargetsAir=false;foreach(var lane in c.Lanes)w.Grid.Build(lane.Spawn.X+2,lane.Spawn.Y-6,blind.Copy());
-                Check(w.PreviewWave(0).Flying,"wave five should fly");var air=Ask();Check(air.Tips[0].Need==Need.Air&&air.Tips[0].Title=="Nothing you own can hit flyers","flyers unannounced: "+air.Tips[0].Title);Check(air.Tips[0].Design>=0&&c.Catalog[air.Tips[0].Design].Spec.TargetsAir,"advised a tower that cannot hit flyers");
+                c.Waves[0]=c.Waves.First(v=>v.Flying);var d=c.Factions[f].Designs.First(k=>c.Catalog[k].Spec.Damage>0&&c.Catalog[k].Spec.TargetsGround);var blind=c.Catalog[d].Spec.Copy();blind.TargetsAir=false;foreach(var lane in c.Lanes)w.Grid.Build(lane.Spawn.X+2,lane.Spawn.Y-6,blind.Copy());
+                Check(w.PreviewWave(0).Flying,"the first flyers should fly");var air=Ask();Check(air.Tips[0].Need==Need.Air&&air.Tips[0].Title=="Nothing you own can hit flyers","flyers unannounced: "+air.Tips[0].Title);Check(air.Tips[0].Design>=0&&c.Catalog[air.Tips[0].Design].Spec.TargetsAir,"advised a tower that cannot hit flyers");
                 // Buying what it asks for settles it: a giant gun beside every road silences the warning.
                 var god=new TowerSpec{Damage=200000,Interval=.05f,Range=60};Check(w.Grid.Build(first.Tips[0].Spot.X+2,first.Tips[0].Spot.Y+3,god)!=null||w.Grid.Build(first.Tips[0].Spot.X-2,first.Tips[0].Spot.Y,god)!=null||w.Grid.Build(first.Tips[0].Spot.X+3,first.Tips[0].Spot.Y,god)!=null,"no room for the test gun");
                 var safe=Ask();Check(safe.Roads.All(r=>r==Grade.Holds)&&!safe.Tips.Any(t=>t.Urgent),"still worried: "+safe.Tips[0].Title);

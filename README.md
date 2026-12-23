@@ -6,9 +6,9 @@ A maze-building tower defense in the spirit of the Warcraft III mauls. Build win
 
 **[Download for Linux or Windows](https://github.com/AdamGardelov/howl-for-maul/releases)**. Nothing else to install: extract the archive and start the game. On Linux, `./install.sh` in the archive also puts it in your app menu. `START-HERE.txt` has the details.
 
-- Six maps, most with a rule of their own, and each with its own creatures
+- Six maps, each with its own creatures, waves and bosses to learn
 - 24 orders with 172 towers between them
-- Twenty waves with four bosses, three difficulties, and an endless mode after that
+- Three levels to every tower, twenty waves with four bosses, three difficulties, and an endless mode after that
 - Every turn in your maze slows walkers down. Flyers ignore it, so plan for them
 - Play alone, or with friends over a network
 - Changing weather, and a gate and countryside that fall apart as you lose lives
@@ -28,6 +28,8 @@ Drag to place a whole wall, straight or slanted. The arrows show the road creeps
 
 ![Mirror building: a wall planned on both sides of Gloamroot](Remake/Shots/mirror.jpg)
 
+Each map's host has its own nature. Kingsmaw's plate armour turns light shots away, so upgrade and hit hard. Saltmere's shells take several hits to crack, so bring many quick guns. Slows barely hold on Rimewatch and hold extra well on Sunscar. Each map also has a creature found nowhere else: drummers that hurry the rest along, moles that dig past your guns, shades your towers only see up close.
+
 If you are new, "Learn to build" in the main menu teaches the maze, and the scout tells you what your defence lacks before each wave.
 
 ## Bosses
@@ -39,7 +41,7 @@ If you are new, "Learn to build" in the main menu teaches the maze, and the scou
 
 ## Play together
 
-Everyone needs the same version. One player hosts and the others type the host's address (TCP port 47777). Over the internet, the host forwards that port, or everyone joins the same Tailscale network. There are no join codes.
+Everyone needs the same version. One player hosts from "Play with friends", and the match shows up in the others' list by itself when you are on the same network or the same [Tailscale](https://tailscale.com) network. You can also type the host's address (TCP port 47777).
 
 ## State of the game
 

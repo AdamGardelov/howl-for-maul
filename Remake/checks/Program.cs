@@ -20,6 +20,7 @@ class Program
             case "--stuck":return Balance.Stuck(args);              // creeps that stop making way
             case "--maze-probe":return MazeProbe.Run();
             case "--navigation-benchmark":return NavigationBenchmark.Run();
+            case "--habits":return Habits.Run(args);
             case "--network-check":return NetworkChecks.Run();
             case "--network-peer":return NetworkChecks.Peer(int.Parse(args[1]));
         }

@@ -111,7 +111,7 @@ public sealed partial class Game : Node3D
     }
     void Events()
     {
-        if (Session.Notice != lastNotice) { lastNotice = Session.Notice; Hud.Say(lastNotice); } Turn(); if (World.WaveIndex != lastWave) { lastWave = World.WaveIndex; if (lastWave >= 0) { var w = World.PreviewWave(lastWave); if (w.Chief != null) { Sky.AtLeast = w.Chief.Trait == Trait.Howler ? 4 : 3; Hud.Announce(Cast.EnemyName(w.Chief), $"Boss of wave {lastWave + 1}, on the {Battle.Plan.Names[World.ChiefLane(lastWave)].ToLowerInvariant()} road", 5, true); Hud.Say(Cast.EnemyNote(w.Chief), Ui.Cream); Sound.Play("bosshorn", default, .9f, true); } else { Hud.Announce($"Wave {lastWave + 1}", Cast.EnemyName(w), 3, false); Hud.Say(Cast.EnemyNote(w), Ui.Cream); Sound.Play("horn", default, .7f, true); } } }
+        if (Session.Notice != lastNotice) { lastNotice = Session.Notice; Hud.Say(lastNotice); } Turn(); if (World.WaveIndex != lastWave) { lastWave = World.WaveIndex; if (lastWave >= 0) { var w = World.PreviewWave(lastWave); if (w.Chief != null) { Sky.AtLeast = lastWave >= 19 ? 4 : 3; Hud.Announce(Cast.EnemyName(w.Chief), $"Boss of wave {lastWave + 1}, on the {Battle.Plan.Names[World.ChiefLane(lastWave)].ToLowerInvariant()} road", 5, true); Hud.Say(Cast.EnemyNote(w.Chief), Ui.Cream); Sound.Play("bosshorn", default, .9f, true); } else { Hud.Announce($"Wave {lastWave + 1}", Cast.EnemyName(w), 3, false); Hud.Say(Cast.EnemyNote(w), Ui.Cream); Sound.Play("horn", default, .7f, true); } } }
         if (World.Finished && !ended) { ended = true; Finish(); }
     }
     void Point()

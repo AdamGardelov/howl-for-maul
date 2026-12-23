@@ -14,7 +14,7 @@ uniform float exposure = 1.0;
 uniform int head_from = 999;
 uniform vec3 pivot;
 varying flat vec4 inst;   // hurt, frost, build, glow boost
-varying flat vec3 team;
+varying flat vec3 team; varying flat float veil;
 varying vec3 world; varying vec3 rest; varying vec3 rn; varying float shade;
 mat4 bone(int b, int f) {
 	vec4 r0 = texelFetch(anim_tex, ivec2(b * 3, f), 0), r1 = texelFetch(anim_tex, ivec2(b * 3 + 1, f), 0), r2 = texelFetch(anim_tex, ivec2(b * 3 + 2, f), 0);
@@ -39,10 +39,11 @@ void vertex() {
 	if (b.x >= head_from) { float cs = cos(COLOR.a), sn = sin(COLOR.a); mat3 ry = mat3(vec3(cs, 0.0, -sn), vec3(0.0, 1.0, 0.0), vec3(sn, 0.0, cs)); VERTEX = pivot + ry * (VERTEX - pivot); NORMAL = ry * NORMAL; TANGENT = ry * TANGENT; }
 	uint p = uint(INSTANCE_CUSTOM.w + 0.5);
 	inst = vec4(float(p & 255u), float((p >> 8u) & 255u), float((p >> 16u) & 127u) * 2.0079, 0.0) / 255.0;
-	team = COLOR.rgb;
+	veil = float((p >> 23u) & 1u); team = COLOR.rgb;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; shade = mix(1.0, wx_shade(MODEL_MATRIX[3].xz), 0.7);
 }
 void fragment() {
+	//VEIL
 	vec4 c = texture(albedo_tex, UV);
 	vec4 m = texture(mask_tex, UV);
 	float lum = dot(c.rgb, vec3(0.3, 0.55, 0.15));
@@ -64,5 +65,5 @@ void fragment() {
 	if (lava > 0.0) { vec2 q = world.xz * 5.5; float e = ln(q + vec2(TIME * 0.10, -TIME * 0.07)) * 0.6 + ln(q * 2.3 - TIME * 0.13) * 0.4; float hot = smoothstep(0.34, 0.62, e); vec3 m2 = mix(vec3(0.20, 0.025, 0.01), mix(vec3(0.95, 0.20, 0.02), vec3(1.0, 0.72, 0.20), smoothstep(0.55, 0.78, e)), hot); lit = mix(lit, m2, lava); ALBEDO = mix(ALBEDO, m2 * 0.5, lava); }
 	// Light sources have a hot heart and a coloured skin, so they read as glass and fire instead of flat paint.
 	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 deep = lit * lit * 1.25; lit = mix(deep, lit, smoothstep(0.35, 1.0, face) * 0.75);
-	EMISSION = lit * m.b * glow + rim_color * rim * 0.45 * f * (0.35 + 0.65 * clamp(up.y, 0.0, 1.0)) * (0.2 + lum) + (c.rgb * 0.12 + vec3(1.0, 0.72, 0.42) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * 0.55) * inst.x;
+	EMISSION = lit * m.b * glow * (1.0 + 2.0 * veil + 0.9 * inst.z) + vec3(0.10, 0.16, 0.22) * veil * f * 4.0 + rim_color * rim * 0.45 * f * (0.35 + 0.65 * clamp(up.y, 0.0, 1.0)) * (0.2 + lum) + (c.rgb * 0.12 + vec3(1.0, 0.72, 0.42) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * 0.55) * inst.x;
 }

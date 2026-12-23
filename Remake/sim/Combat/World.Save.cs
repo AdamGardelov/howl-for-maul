@@ -8,7 +8,7 @@ namespace FrostMaze.Simulation
     /// </summary>
     public sealed partial class World
     {
-        const int SaveVersion=1;
+        const int SaveVersion=2;
         public byte[] Save()
         {
             if(WaveActive||Finished)throw new InvalidOperationException("Save between waves.");
@@ -22,7 +22,7 @@ namespace FrostMaze.Simulation
                 }
                 w.Write(Grid.NextId);w.Write(Grid.Towers.Count);
                 foreach(var t in Grid.Towers) {
-                    w.Write(t.Id);w.Write(t.Design);w.Write(t.CellX);w.Write(t.CellY);w.Write(t.Level);w.Write(t.PlacedAfter);w.Write(t.Paid);w.Write(t.Health);w.Write((int)t.Aim);w.Write(t.Dealt);w.Write(t.WaveDealt);w.Write(t.Kills);w.Write(t.Cooldown);w.Write(t.Stunned);
+                    w.Write(t.Id);w.Write(t.Design);w.Write(t.CellX);w.Write(t.CellY);w.Write(t.Level);w.Write(t.PlacedAfter);w.Write(t.Paid);w.Write(t.Health);w.Write((int)t.Aim);w.Write(t.Dealt);w.Write(t.WaveDealt);w.Write(t.Kills);w.Write(t.Cooldown);w.Write(t.Stunned);w.Write(t.Chilled);
                     w.Write(owners.TryGetValue(t.Id,out int o)?o:-1);w.Write(paidTowers.TryGetValue(t.Id,out int refund)?refund:-1);
                 }
                 w.Flush();return m.ToArray();
@@ -43,7 +43,7 @@ namespace FrostMaze.Simulation
                     int id=r.ReadInt32(),design=r.ReadInt32();float x=r.ReadSingle(),y=r.ReadSingle();int level=r.ReadInt32();var spec=(config.Catalog.Length==0?config.Tower:config.Catalog[design].Spec).Copy();
                     for(int l=1;l<level;l++){spec.Health*=1.5f;spec.Damage*=config.UpgradeDamage;spec.Range+=.35f;}
                     var t=w.Grid.Restore(id,x,y,spec);if(t==null)throw new InvalidDataException("Saved tower does not fit this map.");
-                    t.Design=design;t.Level=level;t.Name=config.Catalog.Length==0?"Bolt Spire":config.Catalog[design].Name;t.PlacedAfter=r.ReadInt32();t.Paid=r.ReadInt32();t.Health=r.ReadSingle();t.Aim=(Aim)r.ReadInt32();t.Dealt=r.ReadSingle();t.WaveDealt=r.ReadSingle();t.Kills=r.ReadInt32();t.Cooldown=r.ReadSingle();t.Stunned=r.ReadSingle();
+                    t.Design=design;t.Level=level;t.Name=config.Catalog.Length==0?"Bolt Spire":config.Catalog[design].Name;t.PlacedAfter=r.ReadInt32();t.Paid=r.ReadInt32();t.Health=r.ReadSingle();t.Aim=(Aim)r.ReadInt32();t.Dealt=r.ReadSingle();t.WaveDealt=r.ReadSingle();t.Kills=r.ReadInt32();t.Cooldown=r.ReadSingle();t.Stunned=r.ReadSingle();t.Chilled=r.ReadSingle();
                     int owner=r.ReadInt32(),refund=r.ReadInt32();if(owner>=0)w.owners[id]=owner;if(refund>=0)w.paidTowers[id]=refund;
                 }
                 w.Grid.NextId=next;w.Grid.Tide(config.LowTide(w.WaveIndex+1));return w;

@@ -58,14 +58,14 @@ namespace FrostMaze.Simulation
             if(walk!=null) {
                 int straight=-1;for(int l=0;l<roads.Length;l++)if(!roads[l].Sealed&&roads[l].Slowdown<.08f&&Next.Hold[l]<1.7f&&(straight<0||roads[l].Slowdown<roads[straight].Slowdown))straight=l;
                 if(straight>=0&&guns.Length>=4)Tips.Add(new Tip{Need=Need.Maze,Lane=straight,Design=Cheapest(),Spot=Best(roads[straight].Path,4),Title="Hardly a turn on "+Road(straight),Text="Every turn slows walkers, up to 55%. Rows of your cheapest tower that force a zigzag give every gun more time."});
-                if(first>=3&&walk.Trait!=Trait.Unslowed&&!Array.Exists(guns,g=>g.Spec.SlowFraction>0)) {
+                if(first>=3&&walk.Trait!=Trait.Unslowed&&config.SlowShare>.5f&&!Array.Exists(guns,g=>g.Spec.SlowFraction>0)) {
                     int d=Pick(t=>t.Spec.SlowFraction>0);if(d>=0){int l=Next.Weakest;Tips.Add(new Tip{Need=Need.Slow,Lane=l,Design=d,Spot=Best(roads[l].Path,config.Catalog[d].Spec.Range),Title="Nothing slows them",Text="One "+config.Catalog[d].Name+" by a bend slows walkers "+(int)Math.Round(config.Catalog[d].Spec.SlowFraction*100)+"%, so every tower near it fires longer."});}
                 }
-                var crowd=Array.Find(waves,q=>!q.Flying&&q.Count>=18&&q.Trait!=Trait.Hide);
+                var crowd=Array.Find(waves,q=>!q.Flying&&q.Count>=18&&q.Trait!=Trait.Hide&&config.BlastShare>.6f);
                 if(crowd!=null&&!Array.Exists(guns,g=>Crowded(g.Spec)&&Hits(g.Spec,crowd))) {
                     int d=Pick(t=>Crowded(t.Spec)&&Hits(t.Spec,crowd));if(d>=0){int l=Next.Weakest;bool chain=config.Catalog[d].Spec.ChainTargets>0;Tips.Add(new Tip{Need=Need.Splash,Lane=l,Design=d,Spot=Best(roads[l].Path,config.Catalog[d].Spec.Range),Title="Nothing for crowds",Text=crowd.Count+" "+crowd.Name+" per road are coming, packed tight. "+config.Catalog[d].Name+(chain?" jumps from creep to creep.":" hits everything in its blast.")});}
                 }
-                if(v.Trait==Trait.Hide){float direct=0,blast=0;foreach(var g in guns)if(Hits(g.Spec,v)){float p=g.Spec.Damage/g.Spec.Interval;if(Crowded(g.Spec))blast+=p;else direct+=p;}
+                if(v.Trait==Trait.Hide||config.BlastShare<.6f&&!v.Flying){float direct=0,blast=0;foreach(var g in guns)if(Hits(g.Spec,v)){float p=g.Spec.Damage/g.Spec.Interval;if(Crowded(g.Spec))blast+=p;else direct+=p;}
                     if(blast>1.5f*direct&&worst<1.4f){int d=Pick(t=>!Crowded(t.Spec)&&Hits(t.Spec,v));if(d>=0)Tips.Add(new Tip{Need=Need.Direct,Lane=bad,Design=d,Spot=Best(roads[bad].Path,config.Catalog[d].Spec.Range),Title="Too much depends on blasts",Text=v.Name+" shrug off half of splash and chains. "+Many(config.Catalog[d].Name)+" hit them in full."});}}
             }
             if(Tips.Count==0){int cheap=Cheapest();bool idle=cheap>=0&&gold>=Math.Max(60,.35f*worth);Tips.Add(idle?new Tip{Need=Need.Idle,Title="Ready, with gold to spare",Text="Gold earns nothing by waiting. Upgrade a tower at a busy bend, or save for something bigger."}:new Tip{Need=Need.Fine,Title="Ready for wave "+(first+1),Text=""});}
