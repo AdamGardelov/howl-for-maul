@@ -20,3 +20,6 @@ TestResults*.xml
 
 # Independent campaign audit tools
 Headless/__pycache__/
+
+# What play.sh downloads
+/.tools/
