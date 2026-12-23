@@ -3,6 +3,9 @@ HOWL FOR MAUL
 Extract the whole archive first and keep every file together.
 
   Linux    run ./HowlForMaul.x86_64
+           For an icon in your app menu, run ./install.sh once instead.
+           Run it again from a newer download to update.
+           ./install.sh --uninstall removes the game and keeps your saves.
   Windows  open HowlForMaul.exe
            It is not signed, so Windows may show a warning before the first start.
 

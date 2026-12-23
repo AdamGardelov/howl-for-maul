@@ -2,8 +2,9 @@
 # Packs the exported builds for download: package/package.sh <version>
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${1:?give a version, such as v0.2.0-playtest.5}
+version=${1:?give a version, such as v0.2.0-playtest.6}
 for build in linux windows; do cp package/*.txt "Builds/$build/"; done
+cp package/install.sh package/howl-for-maul.png Builds/linux/
 cd Builds
 linux="Howl-for-Maul-$version-Linux-x64.tar.gz"
 windows="Howl-for-Maul-$version-Windows-x64.zip"

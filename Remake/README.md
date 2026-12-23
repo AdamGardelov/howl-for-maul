@@ -81,7 +81,7 @@ cd checks && dotnet run -c Release -- --refine iron 8   # fit health and damage 
 cd art && blender -b -P cast/horde.py -- ogre           # rebuild one model into the game
 blender -b -P art/scenes.py -- all                      # refresh the files in blender/
 cd game && godot --headless --export-release Linux      # or Windows
-package/package.sh v0.2.0-playtest.5                    # pack both builds for download
+package/package.sh v0.2.0-playtest.6                    # pack both builds for download
 ```
 
 The `.blend` files are made from the game's models. Changes made in them do not flow back into the game: edit the scripts in `art` for that.

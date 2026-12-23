@@ -4,7 +4,7 @@
 
 A maze-building tower defense in the spirit of the Warcraft III mauls. Build winding walls of towers, slow the Howl down in them, and keep it from breaking through the gate.
 
-**[Download for Linux or Windows](https://github.com/AdamGardelov/howl-for-maul/releases)**. Nothing else to install: extract the archive and start the game. `START-HERE.txt` has the details.
+**[Download for Linux or Windows](https://github.com/AdamGardelov/howl-for-maul/releases)**. Nothing else to install: extract the archive and start the game. On Linux, `./install.sh` in the archive also puts it in your app menu. `START-HERE.txt` has the details.
 
 - Six maps, most with a rule of their own, and each with its own creatures
 - 24 orders with 172 towers between them
