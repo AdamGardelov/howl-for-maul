@@ -27,13 +27,16 @@ namespace FrostMaze.Simulation
                 }
         }
         /// <summary>
-        /// Shallows ("~") always take towers and the builder may always wade them, but creeps cross only while the tide is out.
+        /// Shallows ("~") always take towers and the builder may always wade them, but creeps cross only while the tide is out, and then they cross nowhere else.
         /// </summary>
         public bool Ebb { get; private set; }
         public void Tide(bool low){if(low==Ebb)return;Ebb=low;Version++;TerrainVersion++;}
+        /// <summary>Closed to creeps while the tide is out, so they must take the sandbar. The builder and towers do not notice.</summary>
+        public TerrainBlock[] Gates=new TerrainBlock[0];
         public bool TerrainClear(V2 a,V2 b,float radius,bool wade=false)
         {
             if(!InBounds(a,radius)||!InBounds(b,radius))return false;
+            if(Ebb&&!wade)foreach(var g in Gates)if(Geometry.SweepBox(a,b,g.Center,g.Half,radius))return false;
             int minX=Math.Max(0,(int)Math.Floor((Math.Min(a.X,b.X)-radius)/TerrainBucketSize));
             int maxX=Math.Min(BucketColumns-1,(int)Math.Floor((Math.Max(a.X,b.X)+radius)/TerrainBucketSize));
             int minY=Math.Max(0,(int)Math.Floor((Math.Min(a.Y,b.Y)-radius)/TerrainBucketSize));

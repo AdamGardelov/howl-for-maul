@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/name="Howl for Maul"
 config/version="0.2.0"
+config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 boot_splash/bg_color=Color(0.03, 0.035, 0.04, 1)

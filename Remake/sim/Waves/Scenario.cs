@@ -66,6 +66,8 @@ namespace FrostMaze.Simulation
         /// <summary>Where crocodiles lie in the moat.</summary>
         public V2[] Dens = new V2[0];
         public Fence[] Fences = new Fence[0];
+        /// <summary>Stretches no creep walks at low tide.</summary>
+        public TerrainBlock[] Gates = new TerrainBlock[0];
         public TerrainBlock[] Terrain = new TerrainBlock[0];
         public string Name = "Maze Lab";
         public bool Economy, BuilderEnabled;

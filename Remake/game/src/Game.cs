@@ -25,7 +25,7 @@ public sealed partial class Game : Node3D
     void Turn()
     {
         if (World.Grid.Ebb == ebbed) return; ebbed = World.Grid.Ebb; Land.Tide(ebbed); Sound.Play(ebbed ? "ebb" : "flood", default, .7f, true);
-        if (ebbed) { Hud.Announce("Low tide", "The sandbar is open. The next wave cuts across it.", 4.5f, false); Hud.Say("Build on the sand before they come.", Ui.Good); } else Hud.Say("The tide is in. The sandbar is under water again.", Ui.Cream);
+        if (ebbed) { Hud.Announce("Low tide", "The sandbar is the only road for the next wave.", 4.5f, false); Hud.Say("Bend the road on the sand. Wall it off and they smash through.", Ui.Good); } else Hud.Say("The tide is in. The sandbar is under water again.", Ui.Cream);
     }
     Theatre show; void Adopt(World w) { show?.Battle.QueueFree(); show = null; Rig.Low = 0; Sound.Distant = 1; World = w; Battle?.QueueFree(); Battle = new Battle { World = w, Realm = Realm, Rig = Rig, Fx = Fx, Land = Land, Sound = Sound }; stage.AddChild(Battle); Sound.Bind(w, Realm); Rig.Jump(new(w.BuilderPosition.X, w.BuilderPosition.Y + 1), .30f); lastWave = w.WaveIndex; Land.Tide(w.Grid.Ebb, true); ebbed = w.Grid.Ebb; Opening(); history.Clear(); outbox.Clear(); Hud.Menu = false; Hud.Feed.Clear(); Hud.Reset(); if (w.WaveIndex < 0 && Lesson != null) { } else if (w.WaveIndex < 0) Hud.Say("Build your maze, then launch the first wave."); else Hud.Say($"Welcome back. {w.WaveIndex + 1} waves behind you.", Ui.Good); lastNotice = Session.Notice; if (!Scripted && !skipSweep) Sweep(); else Sound.Play("horn", default, .6f, true); skipSweep = false; }
     bool skipSweep;

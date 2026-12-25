@@ -26,7 +26,7 @@ namespace FrostMaze.Simulation
         const float Stride=.25f;
         public MazeSurvey(Scenario scenario)
         {
-            config=scenario;grid=new MazeGrid(scenario.Width,scenario.Height){Fences=scenario.Fences};
+            config=scenario;grid=new MazeGrid(scenario.Width,scenario.Height){Fences=scenario.Fences,Gates=scenario.Gates};
             foreach(var block in scenario.Terrain)grid.AddTerrain(block);
             navigation=new FlowNavigation(grid,scenario.NavigationStep,scenario.BreachCost);
         }

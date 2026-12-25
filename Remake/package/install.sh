@@ -59,6 +59,7 @@ Comment=Build a maze of towers and hold the gate
 Exec="$home/HowlForMaul.x86_64"
 Path=$home
 Icon=howl-for-maul
+StartupWMClass=Howl for Maul
 Terminal=false
 Categories=Game;StrategyGame;
 Keywords=tower;defense;maze;maul;

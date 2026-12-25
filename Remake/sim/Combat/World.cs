@@ -274,7 +274,7 @@ namespace FrostMaze.Simulation
             waveGold=new int[Players.Length];waveWood=new int[Players.Length];
             Reward(config.StartingGold);
             spawnTimers=new float[LaneCount]; lanePending=new int[LaneCount];
-            Grid = new MazeGrid(config.Width, config.Height){Fences=config.Fences};
+            Grid = new MazeGrid(config.Width, config.Height){Fences=config.Fences,Gates=config.Gates};
             foreach(var block in config.Terrain)Grid.AddTerrain(block);Grid.Tide(config.LowTide(0));
             Crocs=new Croc[config.Dens.Length];for(int i=0;i<Crocs.Length;i++)Crocs[i]=new Croc{At=config.Dens[i]};
             Navigation = new FlowNavigation(Grid, config.NavigationStep, config.BreachCost);

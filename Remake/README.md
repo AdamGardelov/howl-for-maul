@@ -15,7 +15,7 @@ Network play: one player hosts, and the match shows up in the others' list. The 
 | Ironfold | Four forest roads, eight orders of seven towers, lumber and champions |
 | Rimewatch | Three frozen roads, four orders of five towers |
 | Sunscar | Three canyons into one basin, four orders of six towers. Towers on the rock ledges reach 1.25 tiles further and never block the road |
-| Saltmere | Two long beaches round a tidal bay, four orders of six towers. On five announced waves the tide goes out and creeps take the short way over the sandbar, which can be built on at any time |
+| Saltmere | Two long beaches round a tidal bay, four orders of six towers. On five announced waves the tide goes out and walkers take the short way over the sandbar and no other road. It can be built on at any time, but a wall right across it gets smashed |
 | Gloamroot | Two roads into one ring round a giant old tree, four orders of six towers. Creeps pass the tree's west side twice. Towers touching the glowing flowers fire a quarter faster |
 | Kingsmaw | Two drawbridges into a castle and round its moat, four orders of six towers. Each crocodile bites a passing creep for half its life, or a small piece of a giant, then rests 8 seconds |
 

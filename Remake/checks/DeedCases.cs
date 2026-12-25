@@ -182,6 +182,13 @@ namespace FrostMaze.Tests
                 Check(!w.WaveActive,"wave "+(n+1)+" never ended");
             }
             Check(crossed,"nobody used the sandbar");
+            // A wall right across the sandbar buys no way round it: the road counts as sealed and the creeps break through.
+            var shut=Enumerable.Range(23,18).Select(x=>new V2(x,43)).ToArray();s.Arrange(shut);s.Ebb=true;Check(s.Measure().All(r=>r.Sealed),"a wall sent the tide wave round by the beach");s.Ebb=false;Check(s.Measure().All(r=>!r.Sealed),"the wall shut the beach at high tide");
+            // A maze on the sand is fair, and is walked.
+            s.Arrange(shut.Where(p=>p.X>24));s.Ebb=true;var bent=s.Measure();Check(bent.All(r=>!r.Sealed&&r.Path.Any(p=>Wet(w,p)))&&bent[1].Seconds>low[1].Seconds,"no maze on the sandbar");s.Ebb=false;
+            var d=Salt();d.TowersFire=false;d.Config.StartingLives=99999;d.SelectedDesign=1;foreach(var p in shut)Check(d.Grid.Build(p.X,p.Y,d.Config.Catalog[1].Spec)!=null,"no wall at "+p.X);
+            for(int n=0;n<4;n++){Check(d.StartWave(),"start");bool ebb=d.Grid.Ebb;for(int i=0;i<30*300&&d.WaveActive;i++){d.Step();foreach(var e in d.Enemies)Check(!ebb||e.Spec.Flying||!(e.Position.Y<28&&(e.Position.X<18||e.Position.X>46)&&e.Position.Y>21),"creep on the beach at low tide");}Check(!d.WaveActive,"walled wave "+(n+1)+" never ended");}
+            Console.WriteLine($"  walled sandbar: {18-d.Grid.Towers.Count} of 18 walls broken");Check(d.Grid.Towers.Count<18,"nobody broke the wall");
             var g=w.Grid;var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<6;i++){g.Tide(i%2==0);w.Navigation.Get(new V2(32,8.5f),.2f);}Console.WriteLine($"  tide turn {clock.Elapsed.TotalMilliseconds/6:0}ms");
         }
         /// <summary>The moat bites walkers that come close, half a life at a time, rests in between, and leaves flyers and bosses standing.</summary>

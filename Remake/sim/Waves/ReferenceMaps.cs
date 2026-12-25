@@ -47,6 +47,8 @@ namespace FrostMaze.Simulation
                 new LaneSpec{Spawn=P(8,18),GroundRoute=new[]{exit},FlightRoute=new[]{P(26,18),exit}},
                 new LaneSpec{Spawn=P(8,46),GroundRoute=new[]{exit},FlightRoute=new[]{P(26,46),exit}}};
             c.LowTides=new[]{3,7,12,16,19};
+            // The narrow of each beach. Without these a wall across the sandbar would send the wave round by the beach and make the tide harmless.
+            c.Gates=new[]{new TerrainBlock{X=10,Y=29,Width=7,Height=1},new TerrainBlock{X=47,Y=29,Width=7,Height=1}};
             c.BuilderStarts=new[]{P(16,11),P(16,53),P(30,13),P(30,51),P(46,14),P(46,50),P(30,25),P(46,32)};
             c.StartNames=new[]{"West shore","East shore","West beach","East beach","Lower west","Lower east","Sandbar","Last stand"};
             c.SoloBuilderStart=P(46,32);Finish(c,exit);return c;
