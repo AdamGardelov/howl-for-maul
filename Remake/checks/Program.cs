@@ -8,6 +8,7 @@ class Program
         {
             case "--balance":return Balance.Run(args);              // a bot plays every order and difficulty
             case "--tune":return Balance.Tune(args);                // fit creep health and tower damage to those matches
+            case "--power":return Balance.Power(args);              // what each boon, path and further player is worth
             case "--refine":return Balance.Refine(args);
             case "--advice":return Balance.Advice(args);            // how often the scout judges a wave right
             case "--counsel":return Balance.Counsel(args);          // a player who does only what the scout says

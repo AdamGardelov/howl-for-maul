@@ -27,7 +27,7 @@ public sealed partial class Game
     }
     void Moments(float dt)
     {
-        if (slowFor > 0 && (slowFor -= dt) <= 0) Slow = 1; if (Sweeping) Glide(dt); var w = World; Siege(dt);
+        if (slowFor > 0 && (slowFor -= dt) <= 0) Slow = 1; if (Sweeping) Glide(dt); Arrive(dt); var w = World; Sound.Danger(Threat()); Siege(dt);
         if (w.WaveActive != fighting) { fighting = w.WaveActive; if (!fighting && w.WaveIndex >= 0) Cleared(); }
         bool boss = false; foreach (var e in w.Enemies) if (e.Spec.Boss) { boss = true; break; } float left = w.Pending + w.Enemies.Count; Sound.Heat(w.Finished ? 0 : !w.WaveActive ? w.NextWaveSeconds is > 0 and <= 5 ? .25f : 0 : Math.Min(1, .30f + .035f * Math.Min(12, w.Enemies.Count) + (boss ? .45f : 0) + (w.Lives <= 6 ? .25f : 0) - (left < 3 && !boss ? .2f : 0)));
         if (w.CountingDown && w.NextWaveSeconds is > 0 and <= 3 && w.NextWaveSeconds != lastTock) Sound.Play("tock", default, .5f, true); lastTock = w.NextWaveSeconds; if (!w.WaveActive) Sky.AtLeast = -1;
@@ -36,7 +36,7 @@ public sealed partial class Game
         if (Alone && Lesson == null && (keep += dt) > 2.5f) { keep = 0; Store(); }
         if (ended && endAt > 0)
         {
-            endAt -= dt; if (w.Won && endAt < 5.2f && finale != gateAt) { finale = gateAt; Rig.ShakeOff(); } if (!Scripted && endAt > 0 && endAt < endLong - 1.2f && Input.IsMouseButtonPressed(MouseButton.Left)) { endAt = 0; if (w.Won && healAt > 0) healAt = .01f; } Rig.Goal = Rig.Goal.Lerp(finale, 1 - MathF.Exp(-dt * 2)); Rig.ZoomGoal = w.Won ? finale == gateAt ? .24f : .16f : .22f; Rig.YawGoal += dt * .10f; if (w.Won && GD.Randf() < dt * 5) { var at = Battle.W(finale + new Vector2((float)GD.RandRange(-5.0, 5.0), (float)GD.RandRange(-3.0, 4.0)), (float)GD.RandRange(2.5, 4.5)); var c = Color.FromHsv(GD.Randf(), .55f, 1); Fx.Lamp(at, c, 3, 6); for (int i = 0; i < 34; i++) { float a = GD.Randf() * 6.28f, b = GD.Randf() * 2 - 1, r = MathF.Sqrt(1 - b * b); Fx.Puff(Fx.S.Spark, at, new Vector3(MathF.Cos(a) * r, b, MathF.Sin(a) * r) * 3.4f, 1.3f, .20f, -.08f, new(c.R * 1.7f, c.G * 1.7f, c.B * 1.7f), new(c, 0), 1, 1.6f, 1.6f); } }
+            endAt -= dt; if (w.Won && endAt < 5.2f && finale != gateAt) { finale = gateAt; Rig.ShakeOff(); } if (!Scripted && endAt > 0 && endAt < endLong - 1.2f && Input.IsMouseButtonPressed(MouseButton.Left)) { endAt = 0; if (w.Won && healAt > 0) healAt = .01f; } Rig.Goal = Rig.Goal.Lerp(finale, 1 - MathF.Exp(-dt * 2)); Rig.ZoomGoal = w.Won ? finale == gateAt ? .24f : slowFor > 0 ? .08f : .16f : .22f; Rig.YawGoal += dt * .10f; if (w.Won && slowFor <= 0 && GD.Randf() < dt * 5) { var at = Battle.W(finale + new Vector2((float)GD.RandRange(-5.0, 5.0), (float)GD.RandRange(-3.0, 4.0)), (float)GD.RandRange(2.5, 4.5)); var c = Color.FromHsv(GD.Randf(), .55f, 1); Fx.Lamp(at, c, 3, 6); for (int i = 0; i < 34; i++) { float a = GD.Randf() * 6.28f, b = GD.Randf() * 2 - 1, r = MathF.Sqrt(1 - b * b); Fx.Puff(Fx.S.Spark, at, new Vector3(MathF.Cos(a) * r, b, MathF.Sin(a) * r) * 3.4f, 1.3f, .20f, -.08f, new(c.R * 1.7f, c.G * 1.7f, c.B * 1.7f), new(c, 0), 1, 1.6f, 1.6f); } }
         }
         Lesson?.Tick(dt);
     }
@@ -47,11 +47,11 @@ public sealed partial class Game
     }
     void Cleared()
     {
-        var w = World; var r = Tally(w.WaveIndex + 1); var s = w.LastWaveSummary; if (s != null) { r.Slain = s.Killed; r.Leaked = s.Leaked; } r.Gold = s != null ? s.GoldForPlayer(Math.Max(0, w.ActivePlayer)) : w.ClearGold(w.WaveIndex); Last = r; int f = w.Players[Math.Max(0, w.ActivePlayer)].Faction; if (Lesson == null && !w.Defeated) NewBest = Records.Note(Loaded, f, (int)w.Difficulty, w.WaveIndex + 1, w.Lives, w.Won); if (w.Finished) return; Sound.Play("clear", default, .6f, true); Hud.Report(r); Store(); if (Settings.Fresh && w.WaveIndex >= 2) { Settings.Fresh = false; Settings.Save(); }
+        var w = World; var r = Tally(w.WaveIndex + 1); var s = w.LastWaveSummary; if (s != null) { r.Slain = s.Killed; r.Leaked = s.Leaked; } r.Gold = s != null ? s.GoldForPlayer(Math.Max(0, w.ActivePlayer)) : w.ClearGold(w.WaveIndex); Last = r; int f = w.Players[Math.Max(0, w.ActivePlayer)].Faction; Scar(); if (Lesson == null && !w.Defeated) NewBest = Records.Note(Loaded, f, (int)w.Difficulty, w.WaveIndex + 1, w.Lives, w.Won); if (w.Finished) return; Sound.Play("clear", default, .6f, true); Hud.Report(r); Store(); if (Settings.Fresh && w.WaveIndex >= 2) { Settings.Fresh = false; Settings.Save(); }
     }
     void Finish()
     {
-        var w = World; Battle.Building = false; Beaten = w.Won ? w.WaveIndex + 1 : w.WaveIndex; Medal = w.Won ? Records.Medal(new Records.Best { Won = true, Lives = w.Lives }, w.Config.StartingLives) : 0; if (Alone && Lesson == null) Saves.Drop(); if (!w.Won || finale == default) finale = new(w.Config.Lanes[0].GroundRoute[^1].X, w.Config.Lanes[0].GroundRoute[^1].Y); endAt = endLong = w.Won ? 9f : 5f; gateAt = new(House.Gate.X, -House.Gate.Z + 1.2f); if (w.Won) healAt = 4.4f; else { finale = gateAt; Sound.Play("gatefall", default, 1, true); House.Set(4); House.Crumble(2.2f); } Sky.AtLeast = -1; if (w.Won) Sky.Force = 1; Sound.Play(w.Won ? "win" : "lose", default, 1, true); if (!w.Won) { Rig.Shake(1); Fx.Wavefront(Battle.W(finale), 5, new(1.6f, .35f, .15f, .9f)); } if (Medal > 0) GetTree().CreateTimer(endAt).Timeout += () => Sound.Play("medal", default, .8f, true);
+        var w = World; Battle.Building = false; Beaten = w.Won ? w.WaveIndex + 1 : w.WaveIndex; Remember(); if (w.Won) LastBlow(); Medal = w.Won ? Records.Medal(new Records.Best { Won = true, Lives = w.Lives }, w.Config.StartingLives) : 0; if (Alone && Lesson == null) Saves.Drop(); if (finale == default) finale = new(w.Config.Lanes[0].GroundRoute[^1].X, w.Config.Lanes[0].GroundRoute[^1].Y); endAt = endLong = w.Won ? 10.6f : 5f; gateAt = new(House.Gate.X, -House.Gate.Z + 1.2f); if (w.Won) healAt = 6f; else { finale = gateAt; Sound.Play("gatefall", default, 1, true); House.Set(4); House.Crumble(2.2f); } Sky.AtLeast = -1; if (w.Won) Sky.Force = 1; Sound.Play(w.Won ? "win" : "lose", default, 1, true); if (!w.Won) { Rig.Shake(1); Fx.Wavefront(Battle.W(finale), 5, new(1.6f, .35f, .15f, .9f)); } if (Medal > 0) GetTree().CreateTimer(endAt).Timeout += () => Sound.Play("medal", default, .8f, true);
     }
     public void Resume()
     {

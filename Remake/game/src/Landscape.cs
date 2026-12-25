@@ -49,7 +49,7 @@ public sealed partial class Landscape : Node3D
                 idx.AddRange(new[] { a, c, b, b, c, d });
             }
         if (idx.Count == 0) return; var ar = new Godot.Collections.Array(); ar.Resize((int)Mesh.ArrayType.Max); ar[(int)Mesh.ArrayType.Vertex] = p; ar[(int)Mesh.ArrayType.Normal] = n; if (wet) ar[(int)Mesh.ArrayType.TexUV2] = uv2; ar[(int)Mesh.ArrayType.Index] = idx.ToArray();
-        var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ar); AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mat, CastShadow = wet ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On });
+        var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ar); AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
     void Plant(string name, JsonElement list)
     {
@@ -63,7 +63,8 @@ public sealed partial class Landscape : Node3D
         foreach (var g in groups.Values)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = m.Geo, InstanceCount = g.Count }; for (int i = 0; i < g.Count; i++) { mm.SetInstanceTransform(i, g[i].Item1); mm.SetInstanceColor(i, g[i].Item2); }
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, CastShadow = leaf && name != "fern_a" ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On });
+            bool casts = !leaf || name == "fern_a", thin = casts && m.Shade != null; AddChild(new MultiMeshInstance3D { Multimesh = mm, CastShadow = casts && !thin ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+            if (thin) { var sm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = m.Shade, InstanceCount = g.Count }; for (int i = 0; i < g.Count; i++) { sm.SetInstanceTransform(i, g[i].Item1); sm.SetInstanceColor(i, g[i].Item2); } AddChild(new MultiMeshInstance3D { Multimesh = sm, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, LodBias = .25f }); }
         }
     }
     /// <summary>Short grass wherever the ground is green, drawn only when the camera is near enough to see blades. Never on the roads.</summary>

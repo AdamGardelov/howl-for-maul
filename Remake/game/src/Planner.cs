@@ -11,7 +11,7 @@ namespace Howl;
 /// </summary>
 public sealed class Planner
 {
-    public LaneReport[] Now, Next; public bool Fresh;
+    public LaneReport[] Now, Was, Next; public bool Fresh; public int Serial;
     readonly World world; readonly MazeSurvey current, ahead; Task<LaneReport[]> a, b; int keyA = -1, keyB = -1, wantA, wantB; public readonly string[] Names; public float Pace = 1.9f;
     public Planner(World w)
     {
@@ -22,12 +22,13 @@ public sealed class Planner
     {
         int i = Math.Clamp(world.WaveIndex + (world.WaveActive ? 0 : 1), 0, world.WaveTotal - 1); while (i > 0 && world.Listed(i).Flying) i--; Pace = world.Listed(i).Speed; float pace = Pace;
         var cells = new List<V2>(); foreach (var t in world.Grid.Towers) cells.Add(new V2(t.CellX, t.CellY)); foreach (var p in world.Players) foreach (var o in World.Orders(p)) cells.Add(new V2(o.X, o.Y));
-        if (a is { IsCompleted: true }) { if (a.IsCompletedSuccessfully) Now = a.Result; a = null; keyA = wantA; } if (b is { IsCompleted: true }) { if (b.IsCompletedSuccessfully) Next = b.Result; b = null; keyB = wantB; }
-        bool ebb = world.Grid.Ebb; int k = HashCode.Combine(Hash(cells), pace, ebb); if (a == null && k != keyA) { wantA = k; var list = cells.ToList(); a = Task.Run(() => { current.Ebb = ebb; current.Arrange(list); return current.Measure(pace); }); }
-        if (extra.Count == 0) { Next = null; keyB = -1; Fresh = false; return; } cells.AddRange(extra); k = HashCode.Combine(Hash(cells), pace, ebb); Fresh = k == keyB && a == null; if (b == null && k != keyB) { wantB = k; b = Task.Run(() => { ahead.Ebb = ebb; ahead.Arrange(cells); return ahead.Measure(pace); }); }
+        if (a is { IsCompleted: true }) { if (a.IsCompletedSuccessfully) { Was = Now; Now = a.Result; Serial++; } a = null; keyA = wantA; } if (b is { IsCompleted: true }) { if (b.IsCompletedSuccessfully) Next = b.Result; b = null; keyB = wantB; }
+        bool ebb = world.Grid.Ebb; bool bent = world.Crooked; int k = HashCode.Combine(Hash(cells), pace, ebb, bent); if (a == null && k != keyA) { wantA = k; var list = cells.ToList(); a = Task.Run(() => { current.Ebb = ebb; current.Crooked = bent; current.Arrange(list); return current.Measure(pace); }); }
+        if (extra.Count == 0) { Next = null; keyB = -1; Fresh = false; return; } cells.AddRange(extra); k = HashCode.Combine(Hash(cells), pace, ebb, bent); Fresh = k == keyB && a == null; if (b == null && k != keyB) { wantB = k; b = Task.Run(() => { ahead.Ebb = ebb; ahead.Crooked = bent; ahead.Arrange(cells); return ahead.Measure(pace); }); }
     }
     /// <summary>The verdict on the towers under the cursor: seconds gained on the lane they change most, and any lane they seal.</summary>
-    public (float Seconds, int Lane, int Sealed) Verdict()
+    public (float Seconds, int Lane, int Sealed) Verdict() => Compare(Now, Next);
+    public static (float Seconds, int Lane, int Sealed) Compare(LaneReport[] Now, LaneReport[] Next)
     {
         if (Now == null || Next == null) return (0, -1, -1); float best = 0; int lane = -1, shut = -1; for (int i = 0; i < Now.Length; i++) { if (Next[i].Sealed) { if (!Now[i].Sealed) shut = i; continue; } if (Now[i].Sealed) continue; float d = Next[i].Seconds - Now[i].Seconds; if (Math.Abs(d) > Math.Abs(best)) { best = d; lane = i; } } return (best, lane, shut);
     }

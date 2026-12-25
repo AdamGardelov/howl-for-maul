@@ -8,12 +8,12 @@ uniform sampler2D micro : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float glow = 1.7;
 uniform float drift = 0.0; uniform float dims = 0.0; // 1: its light dies where the Howl has been
 varying vec3 tint; varying vec3 rest; varying vec3 rn; varying float shade; varying float lit; varying float rot;
-void vertex() { lit = COLOR.a; rot = wx_blight(MODEL_MATRIX[3].xz); tint = COLOR.rgb; float s = length(MODEL_MATRIX[1].xyz); rest = VERTEX * s; rn = NORMAL; shade = wx_shade(MODEL_MATRIX[3].xz) * (1.0 - 0.22 * sky_wet); }
+void vertex() { lit = COLOR.a; rot = IN_SHADOW_PASS ? 0.0 : wx_blight(MODEL_MATRIX[3].xz); tint = COLOR.rgb; float s = length(MODEL_MATRIX[1].xyz); rest = VERTEX * s; rn = NORMAL; shade = IN_SHADOW_PASS ? 1.0 : wx_shade(MODEL_MATRIX[3].xz) * (1.0 - 0.22 * sky_wet); }
 void fragment() {
 	vec4 c = texture(albedo_tex, UV);
 	vec4 m = texture(mask_tex, UV);
 	float lum = dot(c.rgb, vec3(0.3, 0.55, 0.15));
-	vec3 bl = pow(abs(rn), vec3(4.0)); bl /= bl.x + bl.y + bl.z; vec4 g = texture(micro, rest.zy * 1.5) * bl.x + texture(micro, rest.xz * 1.5) * bl.y + texture(micro, rest.xy * 1.5) * bl.z; float dull = (1.0 - m.b) * (1.0 - 0.85 * smoothstep(0.55, 0.80, lum));
+	vec3 bl = pow(abs(rn), vec3(4.0)); bl = max(bl / (bl.x + bl.y + bl.z) - 0.12, 0.0); bl /= bl.x + bl.y + bl.z; vec3 q = rest * 1.5, qx = dFdx(q), qy = dFdy(q); vec4 g = vec4(0.0); if (bl.x > 0.0) g += textureGrad(micro, q.zy, qx.zy, qy.zy) * bl.x; if (bl.y > 0.0) g += textureGrad(micro, q.xz, qx.xz, qy.xz) * bl.y; if (bl.z > 0.0) g += textureGrad(micro, q.xy, qx.xy, qy.xy) * bl.z; float dull = (1.0 - m.b) * (1.0 - 0.85 * smoothstep(0.55, 0.80, lum));
 	ALBEDO = mix(c.rgb, tint * (0.25 + lum * 1.7), m.a) * (1.0 + (g.b - 0.5) * 0.7 * dull) * shade;
 	vec3 nm = texture(normal_tex, UV).rgb; nm.xy += (g.rg - 0.5) * 0.7 * dull; NORMAL_MAP = nm;
 	// Snow lies as one soft blanket on whatever faces up, with a ragged edge where it has slid off.

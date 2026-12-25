@@ -5,6 +5,8 @@ namespace FrostMaze.Simulation
         public int DetourTicks;
         public V2 DetourDirection;
         public float SlowFraction,SlowRemaining;
+        /// <summary>Health lost per second to fire, for how long, and to which tower.</summary>
+        public float Burning,BurnTime;public int BurnBy;
         // Share of speed lost to the maze itself, 0 on open road.
         public float MazeDrag;
         public int Id, Checkpoint, BlockerId, Lane;

@@ -107,6 +107,8 @@ public static class Cast
     /// <summary>The rules know one set of creeps; this puts the map's own names in a sentence of theirs.</summary>
     public static string Local(string s) { if (EnemyNames == baseNames || string.IsNullOrEmpty(s)) return s; for (int i = 0; i < baseNames.Length; i++) s = s.Replace(baseNames[i], EnemyNames[i]); for (int i = 0; i < baseOnes.Length; i++) s = s.Replace(baseOnes[i], Singles[i]); return s; }
     public static string EnemyName(WaveSpec w) => EnemyNames[Form(w)];
+    /// <summary>One of these, with its article; a boss keeps its bare name.</summary>
+    public static string One(string many) { int f = Array.IndexOf(EnemyNames, many); if (f < 0 || Boss(f)) return many; string s = f < 10 ? Singles[f] : f == Own ? Singles[10] : many; return ("AEIOU".Contains(char.ToUpperInvariant(s[0])) ? "an " : "a ") + s; }
     public static string EnemyOne(WaveSpec w) { int f = Form(w); return f == Own ? Singles[10] : f < 10 ? Singles[f] : EnemyNames[f]; }
     /// <summary>One line on who walks with a wave.</summary>
     public static string Company(WaveSpec w) => $"With {EnemyName(w)}" + (w.Trait switch { Trait.Mender => ", who mend the wounded", Trait.Drummer => ", who hurry the rest along", Trait.Chiller => ", who chill nearby towers", Trait.Burrower => ", who dig past your guns", Trait.Hermit => ", who hide when hurt", Trait.Shade => ", who are hard to see", Trait.Bomber => ", who blow up", Trait.Splitter => ", who burst into more", _ => "" });

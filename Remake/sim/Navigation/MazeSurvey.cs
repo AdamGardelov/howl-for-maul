@@ -38,6 +38,8 @@ namespace FrostMaze.Simulation
             foreach(var k in drop){grid.Remove(placed[k]);placed.Remove(k);}
             foreach(var k in want)if(!placed.ContainsKey(k)){var t=grid.Build(k.Item1,k.Item2,Block);if(t!=null)placed[k]=t.Id;}
         }
+        /// <summary>Whether somebody holds the boon that makes corners bite harder.</summary>
+        public bool Crooked;
         public bool Ebb{set{grid.Tide(value);}}
         public LaneReport[] Measure(float speed=1.9f,float radius=.2f)
         {
@@ -62,7 +64,7 @@ namespace FrostMaze.Simulation
                     var step=aim-at;float length=step.Length;
                     if(length<.001f)break;
                     if(length>Stride){step=step/length*Stride;length=Stride;}
-                    at+=step;float drag=World.Drag(field.Winding[field.Index(at)]);
+                    at+=step;float drag=World.Drag(field.Winding[field.Index(at)],Crooked);
                     report.Length+=length;report.Seconds+=length/(speed*(1-drag));
                     report.Path.Add(at);report.Drag.Add(drag);
                 }

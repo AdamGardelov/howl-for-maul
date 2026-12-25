@@ -39,8 +39,10 @@ Every map also has its own order of waves, one creature that lives nowhere else,
 | Space | Go to the builder. Hold to follow |
 | Q and E | Turn the camera. Backspace faces north |
 | W A S D, wheel, middle button | Move, zoom and drag the camera. End shows the whole map |
-| U, X, Z | Upgrade, sell, undo |
-| B | Mirror building: what you build on one side also goes up on the other. Choosing a tower chooses its twin, so upgrades and sales reach both |
+| U, X, Z | Upgrade, sell, undo. At level 2, U takes a tower's first path and Shift + U the second |
+| 1, 2, 3 | Keep one of the three gifts after a boss. Esc puts them aside while you look at the maze |
+| R | Play again, on the last screen |
+| B | Mirror building, when you play alone: what you build on one side also goes up on the other. Choosing a tower chooses its twin, so upgrades and sales reach both |
 | F | Change what the selected towers shoot first |
 | L or Enter | Launch the wave. With friends, Enter opens chat |
 | P, - and = | Pause, change speed |
@@ -69,10 +71,12 @@ New here? "Learn to build" teaches the maze in one relaxed match.
 - Towers that hit both ground and air do half damage to flyers, or less where the map says so. Dedicated anti-air fires faster.
 - A boss walks one road on waves 5, 10, 15 and 20, each with a trick of its own. A boss at the gate costs 10 lives.
 - Bogwives mend walkers near them, Broodsacks burst into young, and some creeps cannot be slowed or shrug off half of blasts and chains.
+- Level 3 is a choice of two paths, set by what the tower does. Single shots: Twin Shot or Long Eye. Blasts: Giantbreaker or Firestorm. Slows: Iron Grip or No Mercy. Chains: Long Fork or Thunderhead. Anti-air: Flock or Skybreaker. Walls: War Banner or Lookout, which strengthen the towers touching them. A red pennant marks the first path and a blue shield the second.
+- After each boss every player is offered three of 18 gifts and keeps one for the match (`sim/Combat/Boon.cs`). Alone, the next wave waits until you have chosen.
 - Towers can aim at the first, strongest, weakest or nearest creep, or at flyers.
 - After wave 20 the match can go on without end. Finish with 20 lives for silver and with none lost for gold.
 - Solo matches are saved between waves. Leaving mid-wave starts that wave again.
-- Friends can send each other gold.
+- Friends share one purse of gold and one gate, and can send each other gold. Creeps have 8% less health against three builders and 15% less against four, since the gold is split so thin.
 - The builder finishes nearby plans before crossing the map.
 - Every map is the same left and right. A test keeps it so, since mirror building depends on it.
 - Weather changes only how the match looks and sounds. Options can hold one kind instead of letting it change.
@@ -92,6 +96,7 @@ New here? "Learn to build" teaches the maze in one relaxed match.
 cd checks && dotnet run -c Release                      # all rule tests
 cd checks && dotnet run -c Release -- --balance iron    # a bot plays every element and difficulty
 cd checks && dotnet run -c Release -- --refine iron 8   # fit health and damage to what those matches let through
+cd checks && dotnet run -c Release -- --power iron      # what each gift, path and extra player is worth
 cd art && blender -b -P cast/horde.py -- ogre           # rebuild one model into the game
 blender -b -P art/scenes.py -- all                      # refresh the files in blender/
 cd game && godot --headless --export-release Linux      # or Windows

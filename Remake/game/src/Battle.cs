@@ -14,7 +14,7 @@ public sealed partial class Battle : Node3D
     readonly Dictionary<string, ActorBatch> batches = new(); readonly Dictionary<int, Foe> foes = new(); readonly Dictionary<int, Spire> spires = new(); readonly List<Corpse> corpses = new(); readonly List<(Vector3, float)> flames = new(); readonly Vector2[] builderAt = new Vector2[4]; readonly float[] builderYaw = new float[4], builderPhase = new float[4], builderWork = new float[4];
     MultiMeshInstance3D marks, floor; float[] mb = new float[20 * 512], fb = new float[20 * 512]; int mn, fn; readonly Dictionary<string, ActorBatch> ghosts = new(); ShaderMaterial planMat, badMat; long lastTick = -1, lastSerial; double tickAt; ShaderMaterial ghostMat; float sinceTick;
     public IEnumerable<(Vector2 At, int Form, bool Flying)> FoeDots { get { foreach (var f in foes.Values) yield return (f.Shown, f.Form, f.Flying); } }
-    ActorBatch B(string name, string alt = null) { if (batches.TryGetValue(name, out var b)) return b; var m = HowlModel.Get(name) ?? (alt == null ? null : HowlModel.Get(alt)); b = m == null ? null : ActorBatch.Create(this, m); if (b != null) b.Begin(); batches[name] = b; return b; }
+    ActorBatch B(string name, string alt = null) { if (batches.TryGetValue(name, out var b)) return b; var m = HowlModel.Get(name) ?? (alt == null ? null : HowlModel.Get(alt)); b = m == null ? null : ActorBatch.Create(this, m, name is not ("crest_1" or "crest_2")); if (b != null) b.Begin(); batches[name] = b; return b; }
     public static Vector3 W(Vector2 p, float y = 0) => new(p.X, y, -p.Y);
     static Vector2 V(V2 p) => new(p.X, p.Y);
     public string FoeModel(int form) => Realm.Skin(Cast.EnemyModels[form]);
@@ -42,7 +42,7 @@ ShaderMaterial Tinted(Color c) { var m = new ShaderMaterial { Shader = GD.Load<S
     public void Tick(float dt, float speed, bool paused)
     {
         float adt = paused ? 0 : dt * speed; Clock += adt; foreach (var b in batches.Values) b?.Begin(); foreach (var b in ghosts.Values) b?.Begin(); mn = fn = 0; bool stepped = World.Tick != lastTick; sinceTick = stepped ? 0 : sinceTick + adt; float a = Math.Min(1, sinceTick * 30);
-        Foes(adt, stepped, a); Spires(adt); Shots(); Builders(adt); Dead(adt); Ghost(); Road(); Flames(adt); Pinned(dt); Pops(dt); lastTick = World.Tick;
+        Foes(adt, stepped, a); Spires(adt); Shots(); Builders(adt); Dead(adt); Ghost(); Road(); Flames(adt); Pinned(dt); Pops(dt); Praised(dt); lastTick = World.Tick;
         foreach (var b in batches.Values) b?.End(); foreach (var b in ghosts.Values) b?.End(); Send(marks, mb, mn); Send(floor, fb, fn);
         if (!Winter && Sky is not { Fall: > .1f }) Fx.Mote(W(Rig.Focus), adt); Fx.Tick(adt);
     }
@@ -96,6 +96,7 @@ ShaderMaterial Tinted(Color c) { var m = new ShaderMaterial { Shader = GD.Load<S
                 else if (!attacking && f.Deed >= 0 && f.Trait is not (Trait.Charger or Trait.Undying) && m.Clips.TryGetValue("deed", out var dc) && World.Tick - f.Deed < dc.Count / 24f * 30) (x, y, k) = m.Sample("deed", (World.Tick - f.Deed + a) / 30f); else if (e.Haste > 0 && f.Trait == Trait.Charger && m.Clips.ContainsKey("deed")) (x, y, k) = m.Sample("deed", Mathf.PosMod(f.Phase * .5f, 1));
                 batch.Add(new Transform3D(bs, W(f.Shown, f.Air + bob - f.Dig * m.Hi.Y * s * .74f)), new Color(.8f, .10f, .07f), x, y, k, HowlModel.Pack(f.Hurt * (Cast.Heavy(f.Form) ? .35f : .8f), f.Slow, f.Shield * .5f, f.Hidden));
             }
+            if (dt > 0 && e.BurnTime > 0 && (World.Tick + e.Id * 3) % 3 == 0) Fx.Alight(W(f.Shown, f.Air), (batch?.Model.Hi.Y ?? .8f) * s, f.Radius);
             if (dt > 0) Tricks(e, f, dt); if (e.Shell < f.Shell) { var hit = W(f.Shown, f.Air + .45f); Fx.Crack(hit, e.Shell == 0); if (e.Shell == 0) Sound.Play("hit_earth", hit, .5f); } f.Shell = e.Shell; if (!Cast.Boss(f.Form) && (f.Health < f.Max * .995f || SelectedFoe == e.Id || e.Shell < e.Spec.Shell && f.Health > 0)) { float v = Math.Clamp(f.Health / f.Max, 0, 1); bool boss = f.Form == 6; var (spot, w, tall) = Bar(W(f.Shown, (batch?.Model.Hi.Y ?? .8f) * s + .06f + f.Air), boss ? 110 : 62, boss ? 11 : 8.5f); Mark(spot, w, tall, 2, e.Shell > 0 ? e.Shell / (float)e.Spec.Shell : v, 0, e.Shell > 0 ? new Color(.62f, .80f, .95f) : v > .5f ? new Color(.20f + (1 - v) * 1.4f, .85f, .12f) : new Color(.95f, .15f + v * 1.3f, .08f)); }
             if (SelectedFoe == e.Id) Ring(f.Shown, f.Radius * 1.4f * s + .12f, new(1, .25f, .15f, .95f));
             if (dt > 0 && !f.Flying && (f.Form is 3 or 6 or 9 || Cast.Boss(f.Form)) && moved > 0 && MathF.Floor(f.Phase * 2) != MathF.Floor(f.Phase * 2 - moved * 2 / (.62f * s))) { Fx.Dust(W(f.Shown, .05f)); Sound.Play(Cast.EnemyModels[f.Form] + "_step", W(f.Shown), Cast.Heavy(f.Form) ? .55f : .28f); if (f.Form is 6 or 10 or 12) Rig.Shake(.12f); }
@@ -103,7 +104,8 @@ ShaderMaterial Tinted(Color c) { var m = new ShaderMaterial { Shader = GD.Load<S
         List<int> gone = null; foreach (var (id, f) in foes) if (!f.Seen) (gone ??= new()).Add(id);
         if (gone != null) foreach (int id in gone)
             {
-                var f = foes[id]; foes.Remove(id); if (SelectedFoe == id) SelectedFoe = -1; bool left = (f.Now - V(World.Config.Lanes[f.Lane].GroundRoute[^1])).Length() < 1.6f && f.Health > 0; if (left) { OnSlam?.Invoke(f.Form, f.Shown); Fx.Puff(Fx.S.Ring, W(f.Shown, .4f), default, .5f, .5f, 3, new(1.5f, .3f, .2f, .9f), new(1, .1f, 0, 0)); continue; }
+                var f = foes[id]; foes.Remove(id); if (SelectedFoe == id) SelectedFoe = -1; bool left = (f.Now - V(World.Config.Lanes[f.Lane].GroundRoute[^1])).Length() < 1.6f && f.Health > 0; if (left) { if (Cast.Boss(f.Form)) Through = (Cast.EnemyNames[f.Form], World.WaveIndex, f.Health / f.Max); OnSlam?.Invoke(f.Form, f.Shown); Fx.Puff(Fx.S.Ring, W(f.Shown, .4f), default, .5f, .5f, 3, new(1.5f, .3f, .2f, .9f), new(1, .1f, 0, 0)); continue; }
+                LastFell = f.Shown; float off = (f.Now - V(World.Config.Lanes[f.Lane].GroundRoute[^1])).Length(); if (Nearest.Name == null || off < Nearest.Far) Nearest = (Cast.EnemyNames[f.Form], World.WaveIndex, off);
                 corpses.Add(new Corpse { At = W(f.Shown, f.Air), Yaw = f.Yaw, Form = f.Form, Scale = Cast.Scale[f.Form] }); Fx.Death(W(f.Shown, f.Air), Cast.Scale[f.Form]); if (f.Bounty > 0) { Fx.Coins(W(f.Shown, f.Air)); Earned(W(f.Shown, f.Air + .7f), f.Bounty); } if (f.Trait == Trait.Bomber) Blast(f); if (Cast.Boss(f.Form)) Fell(f); else Sound.Play(Cast.EnemyModels[f.Form] + "_die", W(f.Shown), f.Form is 6 or 7 ? 1 : .5f);
             }
     }
@@ -127,12 +129,19 @@ ShaderMaterial Tinted(Color c) { var m = new ShaderMaterial { Shader = GD.Load<S
             if (t.Level >= 3 && t.Spec.Damage > 0 && dt > 0 && (World.Tick + t.Id * 7) % 26 == 0) { float a = Clock * 5 + t.Id; Fx.Puff(Fx.S.Glow, W(at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * .42f, .45f), new(0, .55f, 0), 1.3f, .09f, -.03f, new(Cast.Tint[(int)el] * 1.5f, .9f), new(Cast.Tint[(int)el], 0)); }
             var bb = B("base_" + en + "_" + t.Level); if (bb != null) { top = bb.Model.Tags.TryGetValue("top", out var tp) ? tp.Y : 0; bb.Add(new Transform3D(Basis.FromScale(new(1, Math.Max(.05f, pop), 1)), W(at)), team, 0, 0, 0, HowlModel.Pack(hurt, 0)); }
             var b = B(Cast.Model(Realm, t.Design), Realm.Skin("bank_d")); if (b != null) { var m = b.Model; var (x, y, k) = m.Clips.TryGetValue("attack", out var ac) && s.Fire < ac.Count / 24f ? m.Sample("attack", s.Fire) : m.Sample("idle", Clock + t.Id * .53f); b.Add(new Transform3D(Basis.FromScale(sc), W(at, top * pop)), team, x, y, k, HowlModel.Pack(hurt, t.Chilled > 0 ? .8f : 0, glow), s.Yaw); }
+            if (t.Path > 0) Crest(t, at, top * pop, gs, b?.Model.Hi.Y ?? 1, team, HowlModel.Pack(hurt, 0, t.Path == 1 ? .15f : .1f));
             if (t.Chilled > 0 && t.Stunned <= 0 && dt > 0 && (World.Tick + t.Id * 5) % 11 == 0) Fx.Puff(Fx.S.Glow, W(at, .5f + top), new(.1f, .35f, 0), .9f, .16f, .1f, new(.6f, 1.05f, 1.4f, .7f), new(.4f, .8f, 1.2f, 0));
             if (t.Stunned > 0 && dt > 0 && (World.Tick + t.Id * 3) % 9 == 0) { Fx.Puff(Fx.S.SmokeB, W(at, .7f + top), new(.1f, .5f, 0), .9f, .35f, .35f, new(.10f, .07f, .14f, .6f), new(.05f, .03f, .08f, 0), 0); }
             if (t.Health < t.Spec.Health * .995f) { var (spot, bw, bh) = Bar(W(at, (b?.Model.Hi.Y ?? 1) + .3f), 62, 7.5f); Mark(spot, bw, bh, 2, t.Health / t.Spec.Health, 0, new(.95f, .75f, .15f)); }
             if (Selected == t.Id || Group.Contains(t.Id)) { Ring(at, .78f + .03f * MathF.Sin(Clock * 5), new(.25f, 1, .25f, 1), .085f); if (t.Spec.Damage > 0 && Group.Count < 2) Mark(W(at, .05f), t.Spec.Range * 2, t.Spec.Range * 2, 3, 0, 0, new(.65f, 1, .7f, .9f)); }
         }
         List<int> gone = null; foreach (var (id, s) in spires) if (!s.Seen) (gone ??= new()).Add(id); if (gone != null) foreach (int id in gone) { var s = spires[id]; spires.Remove(id); if (Selected == id) Selected = -1; Group.Remove(id); Fx.Death(W(s.At), 1.6f); Sound.Play(s.Health < .4f ? "crumble" : "sell", W(s.At), .8f); }
+    }
+    /// <summary>A tower that has chosen shows it: pennant or shield at its back corner, war banner or crow's nest on a wall.</summary>
+    void Crest(Tower t, Vector2 at, float floor, float size, float tall, Color team, float wear)
+    {
+        bool wall = t.Spec.Damage <= 0; var c = B(wall ? t.Path == 1 ? "crest_banner" : "crest_lookout" : t.Path == 1 ? "crest_1" : "crest_2"); if (c == null) return; float sway = MathF.Sin(Clock * 1.7f + t.Id) * .05f;
+        c.Add(new Transform3D(new Basis(Vector3.Up, wall ? sway * .4f : sway), wall ? W(at, floor + tall * size * (t.Path == 1 ? .45f : .62f)) : W(at + new Vector2(-.36f, .36f), floor)), team, 0, 0, 0, wear);
     }
     void Shots()
     {
@@ -172,12 +181,12 @@ builderWork[i] = Math.Max(0, builderWork[i] - dt); var b = B(Realm.Skin("builder
     void Road()
     {
         hopeful.Clear(); if (Building) { if (Line.Count > 0) { for (int i = 0; i < Line.Count; i++) if (LineOk[i]) hopeful.Add(Line[i]); } else if (BuildOk) hopeful.Add(new V2(Cursor.X, Cursor.Y)); for (int i = 0; i < Twins.Count; i++) if (TwinOk[i]) hopeful.Add(Twins[i]); }
-        if (!Building && !Roads) { if (Settings.Advice) Plan.Tick(Array.Empty<V2>()); return; } Plan.Tick(hopeful); var lanes = Plan.Next ?? Plan.Now; if (lanes == null) return;
+        if (!Building && !Roads) { Plan.Tick(Array.Empty<V2>()); return; } Plan.Tick(hopeful); var lanes = Plan.Next ?? Plan.Now; if (lanes == null) return;
         foreach (var l in lanes)
         {
             float next = Clock * 1.1f % 1f, far = 0; for (int i = 1; i < l.Path.Count; i++)
             {
-                var p = V(l.Path[i - 1]); var q = V(l.Path[i]); float d = (q - p).Length(); while (far + d >= next && d > 1e-4f) { float k = (next - far) / d, drag = l.Drag[i] / World.MaximumDrag; var u = V(l.Path[Math.Min(i + 1, l.Path.Count - 1)]) - V(l.Path[Math.Max(0, i - 2)]); var tint = (Winter ? new Color(1f, .58f, .08f) : new Color(1f, .86f, .34f)).Lerp(new Color(.66f, .12f, 1f), MathF.Pow(drag, .8f)); Mark(W(p.Lerp(q, k), .06f), .62f, .62f, 4, 0, 0, tint, Yaw(u)); next += 1f - .5f * l.Drag[i]; } far += d;
+                var p = V(l.Path[i - 1]); var q = V(l.Path[i]); float d = (q - p).Length(); while (far + d >= next && d > 1e-4f) { float k = (next - far) / d, drag = l.Drag[i] / (World.Crooked ? Boon.MostBends : World.MaximumDrag); var u = V(l.Path[Math.Min(i + 1, l.Path.Count - 1)]) - V(l.Path[Math.Max(0, i - 2)]); var tint = (Winter ? new Color(1f, .58f, .08f) : new Color(1f, .86f, .34f)).Lerp(new Color(.66f, .12f, 1f), MathF.Pow(drag, .8f)); Mark(W(p.Lerp(q, k), .06f), .62f, .62f, 4, 0, 0, tint, Yaw(u)); next += 1f - .5f * l.Drag[i]; } far += d;
             }
             if (l.Sealed) { float r = .7f + .12f * MathF.Sin(Clock * 6); Ring(V(l.Path[^1]), r, new(1, .16f, .1f, 1), .1f); Ring(V(l.Path[^1]), r * .5f, new(1, .16f, .1f, 1), .1f); }
         }

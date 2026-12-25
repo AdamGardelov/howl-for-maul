@@ -40,7 +40,7 @@ void vertex() {
 	uint p = uint(INSTANCE_CUSTOM.w + 0.5);
 	inst = vec4(float(p & 255u), float((p >> 8u) & 255u), float((p >> 16u) & 127u) * 2.0079, 0.0) / 255.0;
 	veil = float((p >> 23u) & 1u); team = COLOR.rgb;
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; shade = mix(1.0, wx_shade(MODEL_MATRIX[3].xz), 0.7);
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; shade = IN_SHADOW_PASS ? 1.0 : mix(1.0, wx_shade(MODEL_MATRIX[3].xz), 0.7);
 }
 void fragment() {
 	//VEIL
@@ -48,7 +48,7 @@ void fragment() {
 	vec4 m = texture(mask_tex, UV);
 	float lum = dot(c.rgb, vec3(0.3, 0.55, 0.15));
 	// Fine grain in the model's own space: scratches on metal, pores and weave elsewhere.
-	vec3 bl = pow(abs(rn), vec3(4.0)); bl /= bl.x + bl.y + bl.z; vec4 g = texture(micro, rest.zy * 1.9) * bl.x + texture(micro, rest.xz * 1.9) * bl.y + texture(micro, rest.xy * 1.9) * bl.z; float dull = (1.0 - m.b) * (1.0 - 0.85 * smoothstep(0.55, 0.80, lum));
+	vec3 bl = pow(abs(rn), vec3(4.0)); bl = max(bl / (bl.x + bl.y + bl.z) - 0.12, 0.0); bl /= bl.x + bl.y + bl.z; vec3 q = rest * 1.9, qx = dFdx(q), qy = dFdy(q); vec4 g = vec4(0.0); if (bl.x > 0.0) g += textureGrad(micro, q.zy, qx.zy, qy.zy) * bl.x; if (bl.y > 0.0) g += textureGrad(micro, q.xz, qx.xz, qy.xz) * bl.y; if (bl.z > 0.0) g += textureGrad(micro, q.xy, qx.xy, qy.xy) * bl.z; float dull = (1.0 - m.b) * (1.0 - 0.85 * smoothstep(0.55, 0.80, lum));
 	vec3 dyed = mix(vec3(dot(team, vec3(0.3, 0.55, 0.15))), team, 0.72);
 	vec3 col = mix(c.rgb, dyed * (0.18 + lum * 1.7), m.a); col *= 1.0 + (g.b - 0.5) * 0.62 * dull;
 	col = mix(col, vec3(0.38, 0.68, 0.95) * (0.35 + lum), inst.y * (0.14 + 0.62 * smoothstep(0.42, 0.0, world.y)));
@@ -62,7 +62,7 @@ void fragment() {
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	// Molten surfaces crawl: dark crust drifting over a hot bed.
 	vec3 lit = c.rgb; float lava = step(0.7, c.r) * step(c.b, 0.42) * smoothstep(0.55, 0.85, up.y) * m.b;
-	if (lava > 0.0) { vec2 q = world.xz * 5.5; float e = ln(q + vec2(TIME * 0.10, -TIME * 0.07)) * 0.6 + ln(q * 2.3 - TIME * 0.13) * 0.4; float hot = smoothstep(0.34, 0.62, e); vec3 m2 = mix(vec3(0.20, 0.025, 0.01), mix(vec3(0.95, 0.20, 0.02), vec3(1.0, 0.72, 0.20), smoothstep(0.55, 0.78, e)), hot); lit = mix(lit, m2, lava); ALBEDO = mix(ALBEDO, m2 * 0.5, lava); }
+	if (lava > 0.0) { vec2 mq = world.xz * 5.5; float e = ln(mq + vec2(TIME * 0.10, -TIME * 0.07)) * 0.6 + ln(mq * 2.3 - TIME * 0.13) * 0.4; float hot = smoothstep(0.34, 0.62, e); vec3 m2 = mix(vec3(0.20, 0.025, 0.01), mix(vec3(0.95, 0.20, 0.02), vec3(1.0, 0.72, 0.20), smoothstep(0.55, 0.78, e)), hot); lit = mix(lit, m2, lava); ALBEDO = mix(ALBEDO, m2 * 0.5, lava); }
 	// Light sources have a hot heart and a coloured skin, so they read as glass and fire instead of flat paint.
 	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 deep = lit * lit * 1.25; lit = mix(deep, lit, smoothstep(0.35, 1.0, face) * 0.75);
 	EMISSION = lit * m.b * glow * (1.0 + 2.0 * veil + 0.9 * inst.z) + vec3(0.10, 0.16, 0.22) * veil * f * 4.0 + rim_color * rim * 0.45 * f * (0.35 + 0.65 * clamp(up.y, 0.0, 1.0)) * (0.2 + lum) + (c.rgb * 0.12 + vec3(1.0, 0.72, 0.42) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * 0.55) * inst.x;

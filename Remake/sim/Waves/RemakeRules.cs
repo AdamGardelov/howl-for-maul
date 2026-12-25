@@ -13,7 +13,7 @@ namespace FrostMaze.Simulation
             public float[] Ground,Air;  // per element: damage of ordinary towers, and of air-only towers
             public float[] Climb;       // per element: how much better value its costly towers are than its first
             public float[] Boss={6000,14000,30000,60000};  // health of the four bosses, on Normal
-            public float Relaxed=.55f,Hard=1.15f;
+            public float Relaxed=.55f,Hard=1.25f;
         }
         public static readonly string[] Creeps={"Gnarl Raiders","Direhounds","Skitterlings","Ramhorn Ogres","Ironmask Veterans","Gargoyles","Gatebreaker Titans","Storm Drakes","Bogwives","Broodsacks","War Drummers"};
         public static readonly string[] Bosses={"Old Gorehorn","Mother Skein","The Rust Warden","Vharokh, the Howl"};
@@ -45,24 +45,24 @@ namespace FrostMaze.Simulation
         // A siege: armour early, engines often, powder in between.
         static readonly Campaign KeepWaves=new Campaign{Plate=3,FullPlate=30,Own=new Kind{Speed=1.85f,Interval=0.9f,Damage=10},OwnTrait=Trait.Bomber,Chiefs=new[]{2,1,0,3},Tricks=new[]{Trait.Shielded,Trait.Matron,Trait.Charger,Trait.Devourer},
             Horde=new[,]{{0,12,-1,0},{2,18,-1,0},{4,6,-1,0},{0,20,10,7},{3,8,-1,0},{10,9,-1,0},{5,10,-1,0},{9,8,-1,0},{4,16,-1,0},{6,3,-1,0},{2,36,8,12},{10,18,-1,0},{5,22,-1,0},{9,16,-1,0},{3,18,10,6},{1,28,-1,0},{6,6,-1,0},{4,28,8,9},{7,18,-1,0},{6,9,10,3}}};
-        public static readonly Tuning Iron=new Tuning{
-            Boss=new[]{3037f,11582f,17200f,30202f},Health=new[]{797f,783f,576f,482f,135f,1438f,859f,500f,807f,73f,989f,1062f,612f,1526f,249f,1602f,9506f,1002f,7877f,416f},
-            Ground=new[]{0.688f,0.945f,1.454f,1.251f,2.931f,0.449f,1.055f,0.831f},Air=new[]{0.746f,0.694f,1.717f,1.061f,2.529f,0.482f,2.231f,0.874f},Climb=new[]{0.307f,0.294f,0.029f,0.015f,-0.3f,0.307f,0.17f,0.35f}};
+        public static readonly Tuning Iron=new Tuning{Hard=1.2f,
+            Boss=new[]{3067f,15550f,22246f,46457f},Health=new[]{838f,822f,538f,405f,134f,1574f,967f,597f,922f,54f,1347f,1376f,801f,1821f,315f,2182f,12950f,1332f,10731f,567f},
+            Ground=new[]{0.813f,0.983f,1.473f,1.119f,2.776f,0.404f,1.105f,0.835f},Air=new[]{0.881f,0.723f,1.739f,0.949f,2.395f,0.435f,2.338f,0.877f},Climb=new[]{0.307f,0.294f,0.029f,0.015f,-0.3f,0.307f,0.17f,0.35f}};
         public static readonly Tuning Winter=new Tuning{
-            Boss=new[]{4324f,10090f,63813f,133894f},Health=new[]{127f,426f,175f,166f,180f,1197f,932f,2140f,1370f,1308f,1321f,808f,3206f,21100f,3491f,2496f,2705f,800f,6481f,9966f},
-            Ground=new[]{0.766f,1.115f,1.172f,1.062f},Air=new[]{0.964f,0.891f,0.875f,0.851f},Climb=new[]{0.412f,-0.004f,0.082f,-0.047f}};
-        public static readonly Tuning Sun=new Tuning{
-            Boss=new[]{8640f,20743f,40107f,57477f},Health=new[]{361f,557f,422f,408f,773f,268f,947f,701f,556f,376f,1785f,1979f,2170f,10270f,1989f,899f,2646f,2405f,1739f,682f},
-            Ground=new[]{1.387f,0.595f,0.943f,1.266f},Air=new[]{0.958f,0.909f,1.127f,1.02f},Climb=new[]{-0.097f,0.5f,0.288f,-0.244f}};
+            Boss=new[]{4591f,12475f,75946f,151830f},Health=new[]{122f,236f,170f,156f,179f,1536f,1153f,2648f,1696f,1421f,1800f,1101f,4367f,25749f,4523f,3316f,3685f,1090f,8829f,11000f},
+            Ground=new[]{0.762f,1.3f,1.064f,1.009f},Air=new[]{0.958f,1.039f,0.794f,0.808f},Climb=new[]{0.412f,-0.004f,0.082f,-0.047f}};
+        public static readonly Tuning Sun=new Tuning{Hard=1.17f,
+            Boss=new[]{11467f,22877f,46941f,76282f},Health=new[]{361f,532f,407f,463f,836f,243f,1034f,699f,572f,449f,2130f,2180f,2391f,12257f,2374f,1073f,3158f,2870f,2076f,814f},
+            Ground=new[]{1.298f,0.676f,0.941f,1.193f},Air=new[]{0.897f,1.033f,1.125f,0.961f},Climb=new[]{-0.097f,0.5f,0.288f,-0.244f}};
         public static readonly Tuning Salt=new Tuning{
-            Boss=new[]{4147f,13578f,24209f,49825f},Health=new[]{664f,534f,1836f,405f,695f,245f,643f,698f,863f,1124f,581f,1192f,671f,966f,510f,2187f,1017f,6909f,771f,1260f},
-            Ground=new[]{0.953f,1.117f,1.11f,1.018f},Air=new[]{1.08f,0.833f,1.509f,1.52f},Climb=new[]{0.404f,-0.157f,0.102f,0.265f}};
+            Boss=new[]{3975f,14578f,33292f,68520f},Health=new[]{717f,521f,2077f,468f,661f,255f,713f,852f,1053f,1372f,709f,1423f,819f,1179f,609f,2669f,1241f,8246f,941f,1538f},
+            Ground=new[]{0.969f,1.25f,1.045f,0.95f},Air=new[]{1.098f,0.932f,1.421f,1.418f},Climb=new[]{0.404f,-0.157f,0.102f,0.265f}};
         public static readonly Tuning Gloam=new Tuning{
-            Boss=new[]{6692f,9119f,16107f,60998f},Health=new[]{530f,322f,341f,1406f,378f,513f,291f,4593f,488f,1100f,650f,1556f,2322f,743f,3215f,874f,2665f,1231f,3465f,1304f},
-            Ground=new[]{1.391f,0.929f,0.734f,1.419f},Air=new[]{1.406f,0.99f,0.961f,1.225f},Climb=new[]{-0.016f,0.154f,0.276f,0.181f}};
+            Boss=new[]{6875f,11763f,16608f,63572f},Health=new[]{530f,322f,341f,1484f,389f,470f,341f,4826f,596f,1342f,776f,1745f,2620f,907f,3923f,1067f,3252f,1502f,4228f,1591f},
+            Ground=new[]{1.139f,1.081f,0.756f,1.446f},Air=new[]{1.151f,1.152f,0.99f,1.249f},Climb=new[]{-0.016f,0.154f,0.276f,0.181f}};
         public static readonly Tuning Keep=new Tuning{
-            Boss=new[]{5462f,14733f,21714f,40240f},Health=new[]{1188f,1222f,3268f,1589f,2093f,1910f,365f,3070f,2710f,17730f,980f,1894f,546f,3892f,4420f,3816f,14383f,2484f,1112f,23849f},
-            Ground=new[]{0.612f,0.869f,1.5f,1.462f},Air=new[]{1.123f,1.003f,1.816f,1.148f},Climb=new[]{0.466f,0.155f,0.029f,-0.05f}};
+            Boss=new[]{4948f,16567f,28819f,44818f},Health=new[]{986f,1222f,3063f,1615f,2093f,1955f,497f,3333f,3119f,17481f,1273f,2281f,629f,4806f,5671f,4723f,14849f,2387f,1514f,28750f},
+            Ground=new[]{0.65f,0.909f,1.303f,1.513f},Air=new[]{1.194f,1.05f,1.578f,1.188f},Climb=new[]{0.466f,0.155f,0.029f,-0.05f}};
         static Campaign Of(string theme)=>theme=="iron"?IronWaves:theme=="sun"?SunWaves:theme=="salt"?SaltWaves:theme=="gloam"?GloamWaves:theme=="keep"?KeepWaves:WinterWaves;
         public static Tuning For(string theme)=>theme=="iron"?Iron:theme=="sun"?Sun:theme=="salt"?Salt:theme=="gloam"?Gloam:theme=="keep"?Keep:Winter;
         /// <summary>
@@ -84,7 +84,7 @@ namespace FrostMaze.Simulation
         static float Value(TowerSpec s)=>s.Damage/s.Interval*(1+.65f*s.SplashRadius)*(1+.4f*s.ChainTargets)*(float)Math.Pow(s.Range/4,.8);
         public static Scenario Apply(Scenario c,Tuning tuning=null)
         {
-            var t=tuning??For(c.Theme);c.FreeRevision=true;c.DirectRoads();c.RelaxedHealth=t.Relaxed;c.HardHealth=t.Hard;var plan=Of(c.Theme);
+            var t=tuning??For(c.Theme);c.FreeRevision=c.Paths=c.Boons=true;c.DirectRoads();c.RelaxedHealth=t.Relaxed;c.HardHealth=t.Hard;c.CrewHealth=new[]{1f,1f,.92f,.85f};var plan=Of(c.Theme);
             for(int i=0;i<20;i++) {
                 var old=c.Waves[i];int kind=plan.Horde[i,0],count=plan.Horde[i,1],mate=plan.Horde[i,2];
                 // A wave's purse stays what the reference economy pays, however many heads carry it.

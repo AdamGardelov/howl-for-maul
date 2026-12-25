@@ -64,6 +64,14 @@ public sealed partial class Fx : MultiMeshInstance3D
     public void Coins(Vector3 at) { for (int i = 0; i < 3; i++) Puff(S.Glow, at + Vector3.Up * .5f, new(R(-.5f, .5f), R(1.4f, 2.2f), R(-.5f, .5f)), .55f, .10f, 0, new(1.4f, 1.05f, .35f), new(1, .6f, .1f, 0), 1, 4.5f, .3f); }
     public void Built(Vector3 at, Color c) { for (int i = 0; i < 12; i++) { float a = i * .5236f; var o = new Vector3(MathF.Cos(a), 0, MathF.Sin(a)); Puff(S.SmokeA, at + o * .45f, o * .9f + Vector3.Up * .3f, R(.4f, .7f), .22f, .5f, Realm.Raise, new(.5f, .5f, .5f, 0), 0, -.1f, 3); } Puff(S.Ring, at + Vector3.Up * .2f, default, .35f, .6f, 2.2f, Fade(Hot(c), .8f), Fade(c)); }
     public void Upgrade(Vector3 at, Color c) { for (int i = 0; i < 22; i++) { float a = i * .571f; Puff(S.Star, at + new Vector3(MathF.Cos(a) * .55f, R(0, .4f), MathF.Sin(a) * .55f), Vector3.Up * R(1, 2.2f), R(.5f, .95f), .16f, -.12f, Hot(c), Fade(c), 1, 0, 1); } Puff(S.Glow, at + Vector3.Up * .7f, default, .5f, 1.4f, .8f, Fade(c, .8f), Fade(c)); Lamp(at + Vector3.Up, c, 2.4f); }
+    /// <summary>Fire clinging to a creep.</summary>
+    public void Alight(Vector3 at, float tall, float wide)
+    {
+        // Half solid, so it still reads as fire against snow and pale stone.
+        float big = Math.Min(1.9f, .65f + tall * .5f);
+        for (int i = 0; i < 2; i++) Puff(rng.Next(2) == 0 ? S.FlameA : S.FlameB, at + new Vector3(R(-1.15f, 1.15f) * wide, R(.2f, .85f) * tall, R(-1.15f, 1.15f) * wide), new(0, R(.6f, 1.2f), 0), R(.24f, .44f), R(.26f, .4f) * big, -.25f, new(1.5f, .62f, .12f, 1), new(.85f, .1f, 0, 0), .35f);
+        if (rng.Next(5) == 0) Puff(S.Glow, at + new Vector3(R(-1, 1) * wide, tall * .7f, R(-1, 1) * wide), new(R(-.3f, .3f), R(1, 1.7f), R(-.3f, .3f)), R(.4f, .7f), .06f, 0, new(1.8f, .8f, .2f), new(1, .2f, 0, 0));
+    }
     public void Ember(Vector3 at, float s) { if (rng.NextDouble() < .75) Puff(rng.Next(2) == 0 ? S.FlameA : S.FlameB, at + new Vector3(R(-.05f, .05f), 0, R(-.05f, .05f)) * s, new Vector3(R(-.06f, .06f), R(.35f, .65f), R(-.06f, .06f)) * s, R(.32f, .55f), .24f * s, -.22f * s, new(1.35f, .72f, .24f, .9f), new(.9f, .16f, .03f, 0), 1, 0, 0); if (rng.NextDouble() < .06) Puff(S.Glow, at, new(R(-.2f, .2f), R(.6f, 1), R(-.2f, .2f)), R(.7f, 1.3f), .045f, 0, new(1.6f, .8f, .25f), new(1, .2f, 0, 0), 1, 0, .3f); }
     public void Snow(Vector3 focus, float dt) { for (int i = 0; i < 2; i++) if (rng.NextDouble() < dt * 55) Puff(S.Glow, focus + new Vector3(R(-16, 16), R(5, 9), R(-12, 10)), new(R(.2f, .7f), -1.3f, R(-.2f, .3f)), R(4, 6), R(.05f, .09f), 0, new(.9f, .95f, 1, .75f), new(.9f, .95f, 1, .2f), 0, 0, 0); }
     public void Mote(Vector3 focus, float dt) { if (rng.NextDouble() < dt * 7) Puff(S.Glow, focus + new Vector3(R(-14, 14), R(.6f, 3), R(-10, 8)), new(R(-.12f, .18f), R(-.03f, .08f), R(-.1f, .1f)), R(3, 6), R(.03f, .06f), 0, new(1, .92f, .6f, .55f), new(1, .9f, .5f, 0), 1, 0, 0); }

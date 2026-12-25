@@ -8,7 +8,9 @@ A maze-building tower defense in the spirit of the Warcraft III mauls. Build win
 
 - Six maps, each with its own creatures, waves and bosses to learn
 - 24 orders with 172 towers between them
-- Three levels to every tower, twenty waves with four bosses, three difficulties, and an endless mode after that
+- Three levels to every tower, and the third is a choice of two paths: twin shots or a longer reach, a wider blast or one heavy blow
+- Beat a boss and keep one of three gifts for the rest of the match. There are 18, so no two runs play alike
+- Twenty waves with four bosses, three difficulties, and an endless mode after that
 - Every turn in your maze slows walkers down. Flyers ignore it, so plan for them
 - Play alone, or with friends over a network
 - Changing weather, and a gate and countryside that fall apart as you lose lives
@@ -24,7 +26,7 @@ A maze-building tower defense in the spirit of the Warcraft III mauls. Build win
 
 ## Building
 
-Drag to place a whole wall, straight or slanted. The arrows show the road creeps will take before you pay for anything. Press **B** to build on both sides of the map at once:
+Drag to place a whole wall, straight or slanted. The arrows show the road creeps will take before you pay for anything, and every wall tells you how many seconds it won. When you play alone, press **B** to build on both sides of the map at once:
 
 ![Mirror building: a wall planned on both sides of Gloamroot](Remake/Shots/mirror.jpg)
 

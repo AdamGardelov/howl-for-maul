@@ -22,11 +22,11 @@ void vertex() {
 	float fl = sin(t * 3.1 + p.x * 5.0 + p.z * 4.0 + p.y * 3.0) * 0.012 * k.y * (1.0 - k.w) * gust * (0.5 + 0.7 * wind_power);
 	vec3 d = vec3(sway.x + fl, fl * 0.6, sway.y) * wind;
 	VERTEX += (inverse(mat3(MODEL_MATRIX)) * d);
-	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	bl = wx_blight(o.xz); tint = COLOR.rgb; wp = p; shade = wx_shade(o.xz) * (1.0 - 0.18 * sky_wet);
+	bl = 0.0; if (!IN_SHADOW_PASS) { wn = normalize(mat3(MODEL_MATRIX) * NORMAL); bl = wx_blight(o.xz); tint = COLOR.rgb; wp = p; shade = wx_shade(o.xz) * (1.0 - 0.18 * sky_wet); }
 }
 void fragment() {
 	if (ghost > 0.0 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) < ghost) discard;
+	if (IN_SHADOW_PASS) { ALPHA = k.w > 0.5 ? 1.0 : clamp(textureLod(atlas, UV, 2.0).a * 1.6, 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; } else {
 	// Lighting follows the crown, not the individual card, so back faces never flip dark.
 	vec3 n = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	if (k.w > 0.5) {
@@ -50,5 +50,6 @@ void fragment() {
 		NORMAL = normalize(n + (vec3(tn.xy, 0.0)) * 0.55);
 		ROUGHNESS = 0.62 - 0.24 * sky_wet; SPECULAR = 0.22 * k.x * (1.0 - snow * 0.5); AO = mix(0.35, 1.0, k.x); AO_LIGHT_AFFECT = 0.35;
 		BACKLIGHT = a * vec3(1.05, 1.1, 0.55) * 0.50 * k.x * shade;
+	}
 	}
 }

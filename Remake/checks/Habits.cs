@@ -43,7 +43,7 @@ static class Habits
                     if(here==null||here.Design==filler&&here.Level==1)foreach(int d in roster){var t=c.Catalog[d];if(t.Spec.Damage<=0||Role(t)!=k||here!=null&&here.Design==d||t.WoodCost>0||!w.RequirementsMet(d))continue;float price=t.Cost-(here==null?0:w.SaleRefund(here.Id));if(price>w.Gold-keep)continue;float v=Worth(r,t.Spec,0)/Math.Max(3,price);if(v>best){best=v;spot=cell;design=d;up=null;}}
                     if(here!=null&&here.Spec.Damage>0&&Role(c.Catalog[here.Design])==k&&here.Level<top&&w.UpgradeCost(here)<=w.Gold-keep){float v=(Worth(r,here.Spec,1)-Worth(r,here.Spec,0))/w.UpgradeCost(here)*lean;if(v>best){best=v;up=here;design=-1;}}
                 }
-                if(best<=0)continue;if(up!=null){if(!w.Upgrade(up.Id,out _))shut.Add(new V2(up.CellX,up.CellY));}else if(!Put(spot,design))shut.Add(spot);bought=true;break;
+                if(best<=0)continue;if(up!=null){if(!w.Upgrade(up.Id,w.PathDue(up)?1:0,out _))shut.Add(new V2(up.CellX,up.CellY));}else if(!Put(spot,design))shut.Add(spot);bought=true;break;
             }
             if(!bought)break;
         }

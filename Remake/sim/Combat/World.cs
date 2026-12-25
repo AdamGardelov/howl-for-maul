@@ -103,21 +103,29 @@ namespace FrostMaze.Simulation
             }
             return choice<0?advice:advice+" Faction option: "+Config.Catalog[choice].Name+" ("+Config.Catalog[choice].Cost+"g).";
         }
-        public int UpgradeCost(Tower tower) => (Config.Catalog.Length==0?Config.TowerCost:Config.Catalog[tower.Design].Cost)*tower.Level;
+        public int UpgradeCost(Tower tower)
+        {
+            int cost=(Config.Catalog.Length==0?Config.TowerCost:Config.Catalog[tower.Design].Cost)*tower.Level;
+            return Holds(TowerOwner(tower.Id),BoonKind.CheapCraft)?(cost*3+3)/4:cost;
+        }
         // Read-only inspector queries ignore records retained after siege destruction.
         public int TowerOwner(int id) => Grid.Find(id)!=null&&owners.TryGetValue(id,out int owner)?owner:-1;
-        public int SaleRefund(int id) { var t=Grid.Find(id);return t!=null&&paidTowers.TryGetValue(id,out int refund)?(Fresh(t)?t.Paid:refund):0; }
-        public bool Upgrade(int id,out string reason)
+        public int SaleRefund(int id) { var t=Grid.Find(id);return t!=null&&paidTowers.TryGetValue(id,out int refund)?(Fresh(t)?t.Paid:Holds(TowerOwner(id),BoonKind.EasyComeEasyGo)?t.Paid*9/10:refund):0; }
+        /// <summary>A tower about to reach level three has to be told which of its two paths to take.</summary>
+        public bool PathDue(Tower t)=>Config.Paths&&t.Level==2;
+        public TowerPath[] PathsOf(Tower t)=>TowerPath.For(Config.Catalog.Length==0?Config.Tower:Config.Catalog[t.Design].Spec);
+        public bool Upgrade(int id,out string reason)=>Upgrade(id,0,out reason);
+        public bool Upgrade(int id,int path,out string reason)
         {
             var tower=Grid.Find(id);
             if(Finished||tower==null||!owners.TryGetValue(id,out int owner)||owner!=ActivePlayer){reason="Select one of your towers.";return false;}
             if(tower.Level>=3){reason="Maximum level reached.";return false;}
+            bool parting=PathDue(tower);if(parting&&path!=1&&path!=2){reason="Choose one of its two paths.";return false;}
             int cost=UpgradeCost(tower);
             if(Config.Economy&&Gold<cost){reason="Not enough gold.";return false;}
             if(Config.Economy){Gold-=cost;tower.Paid+=cost;paidTowers[id]+=cost*3/4;}
             float oldHealth=tower.Spec.Health;
-            tower.Spec=tower.Spec.Copy();tower.Spec.Health*=1.5f;tower.Health+=tower.Spec.Health-oldHealth;
-            tower.Spec.Damage*=Config.UpgradeDamage;tower.Spec.Range+=.35f;tower.Level++;
+            tower.Level++;if(parting)tower.Path=path;Refit(tower);tower.Health+=tower.Spec.Health-oldHealth;if(parting&&tower.Spec.Damage<=0)Resettle(tower);
             reason=tower.Name+" upgraded to level "+tower.Level;return true;
         }
         int rewardCursor;
@@ -129,6 +137,7 @@ namespace FrostMaze.Simulation
             for(int i=0;i<amount;i++) {
                 Players[rewardCursor].Gold++;
                 if(WaveIndex>=0&&LastWaveSummary==null)waveGold[rewardCursor]++;
+                if(WaveIndex>=0&&Has(Players[rewardCursor],BoonKind.WarChest)&&++Players[rewardCursor].Tithe>=Boon.Chest){Players[rewardCursor].Tithe=0;Players[rewardCursor].Gold++;TotalGoldEarned++;if(LastWaveSummary==null)waveGold[rewardCursor]++;}
                 rewardCursor=(rewardCursor+1)%Players.Length;
             }
         }
@@ -137,7 +146,7 @@ namespace FrostMaze.Simulation
         public V2 LaneSpawn(int lane) => Config.Lanes.Length==0?Config.Spawn:Config.Lanes[lane].Spawn;
         public V2[] LaneRoute(int lane,bool flying) => Config.Lanes.Length==0?(flying?Config.FlightRoute:Config.GroundRoute):(flying?Config.Lanes[lane].FlightRoute:Config.Lanes[lane].GroundRoute);
         public V2[] RouteFor(Enemy enemy) => LaneRoute(enemy.Lane,enemy.Spec.Flying);
-        public int Lives => Math.Max(0, Config.StartingLives - Leaked);
+        public int Lives => Math.Max(0, Config.StartingLives - Leaked + Restored);
         public bool Defeated => Config.Economy && Lives == 0;
         public bool Won => !Defeated && !Endless && WaveIndex == Config.Waves.Length - 1 && !WaveActive && rewardedWave == WaveIndex;
         public bool Finished => Defeated || Won;
@@ -277,6 +286,7 @@ namespace FrostMaze.Simulation
             Grid = new MazeGrid(config.Width, config.Height){Fences=config.Fences,Gates=config.Gates};
             foreach(var block in config.Terrain)Grid.AddTerrain(block);Grid.Tide(config.LowTide(0));
             Crocs=new Croc[config.Dens.Length];for(int i=0;i<Crocs.Length;i++)Crocs[i]=new Croc{At=config.Dens[i]};
+            Grid.TowerChanged+=Resettle;
             Navigation = new FlowNavigation(Grid, config.NavigationStep, config.BreachCost);
         }
         public bool StartWave()
@@ -299,7 +309,7 @@ namespace FrostMaze.Simulation
         {
             var source=Listed(index);
             float factor=Difficulty==Difficulty.Relaxed?.7f:Difficulty==Difficulty.Hard?1.4f:1f;
-            return source.Scaled(Difficulty==Difficulty.Relaxed?Config.RelaxedHealth:Difficulty==Difficulty.Hard?Config.HardHealth:1,factor);
+            return source.Scaled((Difficulty==Difficulty.Relaxed?Config.RelaxedHealth:Difficulty==Difficulty.Hard?Config.HardHealth:1)*Config.CrewHealth[Math.Min(Players.Length,4)-1],factor);
         }
         public IEnumerable<int> MissingPrerequisites(int design)
         {
@@ -384,6 +394,7 @@ namespace FrostMaze.Simulation
             if (tower == null) { reason = "Invalid tower footprint."; return false; }
             tower.Design=SelectedDesign;tower.Name=BuildName;owners[tower.Id]=ActivePlayer;tower.PlacedAfter=WaveActive?-2:WaveIndex;tower.Paid=BuildCost;
             if (Config.Economy) { Gold -= BuildCost; Player.Wood-=BuildWoodCost; paidTowers[tower.Id] = BuildRefund; }
+            if(Config.Paths||Config.Boons)Refit(tower);
             reason = "";
             return true;
         }
@@ -421,6 +432,8 @@ namespace FrostMaze.Simulation
             Tick++;
             // The tide turns as soon as a wave is over, so there is time to build for the next one.
             if(!WaveActive)Grid.Tide(Config.LowTide(WaveIndex+1));
+            // Alone, the clock waits while there is a boon to choose. Friends are never kept waiting.
+            if(CountingDown&&Players.Length==1&&Players[0].Offers.Count>0)NextWaveTick++;
             if(CountingDown&&Tick>=NextWaveTick)StartWave();
             int active=ActivePlayer;
             for(int i=0;i<Players.Length;i++){ActivePlayer=i;StepBuilder();}
@@ -451,17 +464,22 @@ namespace FrostMaze.Simulation
                         Hit(other,tower,false);Shots.Add(new ShotEvent{Serial=++nextShot,Design=tower.Design,From=e.Position,To=other.Position,Flying=other.Spec.Flying,Chained=true,FromFlying=e.Spec.Flying});if(--left==0)break;
                     }
                 }
+                if(tower.Spec.Extra>0) {
+                    int more=tower.Spec.Extra;
+                    foreach(var other in Enemies)if(other!=e&&CanHit(tower,other)){Hit(other,tower,true);Shots.Add(new ShotEvent{Serial=++nextShot,Design=tower.Design,From=tower.Center,To=other.Position,Flying=other.Spec.Flying});if(--more==0)break;}
+                }
                 Shots.Add(new ShotEvent {Serial=++nextShot,Design=tower.Design,From=tower.Center,To=e.Position,Splash=tower.Spec.SplashRadius,Flying=e.Spec.Flying});
                 if(Shots.Count>128)Shots.RemoveRange(0,Shots.Count-128);
                 tower.Cooldown = tower.Spec.Interval;
                 tower.LastTarget = e.Id;
             }
-            StepMoat();
+            StepMoat();bool crooked=Crooked;
             for (int i = 0; i < Enemies.Count; i++)
             {
                 var e = Enemies[i];
                 if (e.Health <= 0)
                     continue;
+                Smoulder(e);if(e.Health<=0)continue;
                 if(e.ShieldTime>0&&(e.ShieldTime-=FixedDelta)<=0)e.Shield=0;
                 if(e.Under>0)e.Under--;if(e.Tucked>0)e.Tucked--;if(e.Drummed>0)e.Drummed--;
                 if(e.Down>0){e.Down--;e.Velocity=default;continue;}
@@ -490,7 +508,7 @@ namespace FrostMaze.Simulation
                 {
                     var field = Navigation.Get(e.Destination, e.Spec.Radius, false, goalRegion);
                     aim = Navigation.Waypoint(field, e.Position, out bool reachable, out _);
-                    if(reachable){drag=DragAt(field,e.Position);e.Remaining=field.Distance[field.Index(e.Position)]+RoadAfter(route,e.Checkpoint,e.Spec.Radius);}
+                    if(reachable){drag=DragAt(field,e.Position,crooked);e.Remaining=field.Distance[field.Index(e.Position)]+RoadAfter(route,e.Checkpoint,e.Spec.Radius);}
                     if (!reachable)
                     {
                         e.Blocked = true;
@@ -577,15 +595,16 @@ namespace FrostMaze.Simulation
                     for(int i=0;i<Listed(WaveIndex).WoodReward;i++) {int p=i%Players.Length;Players[p].Wood++;waveWood[p]++;}
                 }
                 SummarizeWave(true);
-                if(options.AutomaticWaves&&WaveIndex+1<WaveTotal)NextWaveTick=Tick+IntermissionTicks;
+                bool feast=Config.Boons&&Listed(WaveIndex).Chief!=null;if(feast)DealBoons();
+                if(options.AutomaticWaves&&WaveIndex+1<WaveTotal)NextWaveTick=Tick+IntermissionTicks*(feast&&Players.Length>1?3:2)/2;
             }
             if(Defeated&&WaveIndex>=0&&LastWaveSummary==null)SummarizeWave(false);
             if (Finished) foreach(var player in Players){player.HasBuildOrder=false;player.Queue.Clear();}
         }
         /// <summary>The more a maze twists, the slower ground creeps move through it. Flyers never feel it.</summary>
         public const float DragPerRadian=.28f,MaximumDrag=.55f,MinimumPace=.3f;
-        public static float Drag(float winding)=>Math.Min(MaximumDrag,DragPerRadian*winding);
-        static float DragAt(FlowField field,V2 p)=>Drag(field.Winding[field.Index(p)]);
+        public static float Drag(float winding,bool crooked=false)=>crooked?Math.Min(Boon.MostBends,DragPerRadian*Boon.Bends*winding):Math.Min(MaximumDrag,DragPerRadian*winding);
+        static float DragAt(FlowField field,V2 p,bool crooked)=>Drag(field.Winding[field.Index(p)],crooked);
         /// <summary>True for the creep nearest its goal among those around it. The rest are only queueing.</summary>
         bool HeadsJam(Enemy e)
         {

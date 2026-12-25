@@ -62,6 +62,63 @@ def icons():
     sw = lambda x, y: U(poly(x, y, [(96, 18), (104, 26), (58, 82), (46, 70)]), seg(x, y, 34, 62, 66, 94, 6))
     wing = lambda x, y: U(U(poly(x, y, [(14, 30), (46, 34), (64, 58), (82, 34), (114, 30), (100, 58), (82, 66), (64, 96), (46, 66), (28, 58)]), np.hypot(x-64, y-46)-10), poly(x, y, [(64, 78), (78, 104), (64, 98), (50, 104)])); icon('ui_air', [P(wing, ('#eaf4ff', '#7aa8d8'), 7)], n, 64)
     icon('ui_boss', [P(lambda x, y: poly(x, y, [(18, 34), (42, 58), (64, 22), (86, 58), (110, 34), (100, 96), (28, 96)]), G, 9), P(lambda x, y: np.hypot(x-64, y-76)-8, RD, 6)], n, 64)
+def boons():
+    # What a fallen boss leaves: old gold on nothing, big enough to be read across the room.
+    W_ = ('#fbe6b0', '#b57a38'); ICE = ('#dff4ff', '#4f93c8'); FIRE = ('#ffb35c', '#b8341a'); BLOOD = ('#ff7a5a', '#8f1414'); EDGE = ('#eef3f8', '#74849a'); DARK = ('#5a3a1e', '#2c1a0c'); SKY = ('#bfe8ff', '#3f7fbe')
+    P = lambda fn, c=W_, b=7, s=.6: (fn, c[0], c[1], b, s); B = lambda n, *fs: icon(n, [P(f) if callable(f) else P(*f) for f in fs], None, 192)
+    disc = lambda cx, cy, r: lambda x, y: np.hypot(x-cx, y-cy)-r
+    ring = lambda cx, cy, r, w: lambda x, y: np.abs(np.hypot(x-cx, y-cy)-r)-w
+    pl = lambda *p: lambda x, y: poly(x, y, list(p)); sg = lambda a, b, c, d, r, q=None: lambda x, y: seg(x, y, a, b, c, d, r, q); bx = lambda a, b, c, d, r=2: lambda x, y: box(x, y, a, b, c, d, r)
+    def many(*f): return lambda x, y: np.minimum.reduce([g(x, y) for g in f])
+    def cut(f, g): return lambda x, y: I(f(x, y), -g(x, y))
+    def flake(cx, cy, k, w=6):
+        def f(x, y):
+            d = np.full(x.shape, 1e9)
+            for i in range(6): a = i*math.pi/3+math.pi/6; c, s = math.cos(a), math.sin(a); u, v = (x-cx)*c+(y-cy)*s, -(x-cx)*s+(y-cy)*c; d = U(d, U(seg(u, v, 0, 0, 50*k, 0, w*k+1), U(seg(u, v, 28*k, 0, 42*k, 16*k, 5*k+.6), seg(u, v, 28*k, 0, 42*k, -16*k, 5*k+.6))))
+            return d
+        return f
+    star = lambda cx, cy, n, r0, r1: pl(*[(cx+(r0 if i % 2 == 0 else r1)*math.sin(i*math.pi/n), cy-(r0 if i % 2 == 0 else r1)*math.cos(i*math.pi/n)) for i in range(2*n)])
+    crown = lambda ox, oy, k: pl(*[(64+ox+(a-64)*k, 64+oy+(b-64)*k) for a, b in [(10, 30), (38, 58), (64, 14), (90, 58), (118, 30), (106, 106), (22, 106)]])
+    def shaft(ax, ay, bx_, by_, r=5, h=17):  # an arrow with a broad head
+        l = math.hypot(bx_-ax, by_-ay); ux, uy = (bx_-ax)/l, (by_-ay)/l; nx, ny = -uy, ux
+        return many(sg(ax, ay, bx_-ux*h, by_-uy*h, r), pl((bx_, by_), (bx_-ux*h*1.5+nx*h*.85, by_-uy*h*1.5+ny*h*.85), (bx_-ux*h, by_-uy*h), (bx_-ux*h*1.5-nx*h*.85, by_-uy*h*1.5-ny*h*.85)))
+    bolt = lambda ox, oy, k: pl(*[(64+ox+(a-64)*k, 64+oy+(b-64)*k) for a, b in [(80, 6), (26, 72), (58, 72), (44, 122), (102, 50), (70, 50)]])
+    heart = lambda cx, cy, k: many(disc(cx-10*k, cy-8*k, 12*k), disc(cx+10*k, cy-8*k, 12*k), pl((cx-20.5*k, cy-2*k), (cx, cy+24*k), (cx+20.5*k, cy-2*k), (cx+10*k, cy-10*k), (cx-10*k, cy-10*k)))
+    drop = lambda cx, cy, k: many(disc(cx, cy+14*k, 24*k), pl((cx, cy-42*k), (cx+21*k, cy+4*k), (cx-21*k, cy+4*k)))
+    sword = many(pl((64, 118), (55, 104), (55, 46), (73, 46), (73, 104)), bx(40, 38, 88, 47, 3), bx(59, 16, 69, 40, 3), disc(64, 14, 8))
+    B('boon_0', (flake(44, 48, .82), ICE), (flake(98, 78, .48), ICE), (flake(54, 106, .36), ICE))
+    B('boon_1', (many(sg(20, 112, 96, 98, 9), sg(96, 98, 30, 72, 9), sg(30, 72, 98, 50, 9), sg(98, 50, 58, 30, 9)), W_), (pl((66, 6), (28, 18), (58, 48)), W_))
+    B('boon_2', (crown(0, 14, .92), W_, 9), (sword, EDGE))
+    B('boon_3', (drop(60, 62, 1.15), BLOOD, 14), (many(pl((112, 12), (30, 116), (98, 34))), EDGE, 5))
+    B('boon_4', (sg(34, 116, 78, 26, 6), WD), (pl((62, 34), (78, 24), (104, 8), (118, 30), (118, 56), (104, 80), (90, 62), (72, 54)), EDGE, 9), (sg(62, 56, 78, 22, 8), W_))
+    B('boon_5', (ring(64, 64, 54, 4.5), W_, 4), (star(64, 64, 9, 44, 24), FIRE, 9), (disc(64, 64, 11), W_))
+    B('boon_6', (many(sg(20, 96, 50, 40, 5), sg(50, 40, 78, 88, 5), sg(78, 88, 108, 30, 5)), SKY, 4), (many(disc(20, 98, 13), disc(50, 38, 13), disc(78, 90, 13), disc(108, 28, 13)), W_))
+    B('boon_7', (pl((4, 50), (44, 58), (64, 84), (84, 58), (124, 50), (106, 84), (84, 94), (64, 122), (44, 94), (22, 84)), SKY), (shaft(64, 70, 64, 4, 6, 20), W_))
+    B('boon_8', (star(64, 38, 5, 32, 13), W_, 8), (star(28, 90, 5, 25, 10), W_, 7), (star(100, 90, 5, 25, 10), W_, 7))
+    tower = lambda cx, by, k: many(bx(cx-13*k, by-52*k, cx+13*k, by, 1), bx(cx-18*k, by-70*k, cx-8*k, by-50*k, 1), bx(cx-5*k, by-70*k, cx+5*k, by-50*k, 1), bx(cx+8*k, by-70*k, cx+18*k, by-50*k, 1), bx(cx-18*k, by-58*k, cx+18*k, by-48*k, 1), bx(cx-18*k, by-8*k, cx+18*k, by, 1))
+    B('boon_9', (tower(26, 108, 1.05), EDGE, 6), (tower(102, 108, 1.05), EDGE, 6), (tower(64, 116, 1.4), W_, 7))
+    B('boon_10', (pl((22, 8), (48, 34), (80, 34), (106, 8), (112, 58), (92, 86), (76, 118), (64, 122), (52, 118), (36, 86), (16, 58)), EDGE, 10), (many(pl((34, 56), (56, 66), (46, 72)), pl((94, 56), (72, 66), (82, 72))), FIRE, 3), (pl((55, 102), (73, 102), (64, 113)), DARK, 3))
+    B('boon_11', (many(bx(14, 60, 114, 110, 4)), WD, 7), (many(pl((14, 56), (20, 34), (36, 22), (92, 22), (108, 34), (114, 56))), WD, 7), (many(bx(10, 53, 118, 63, 2), bx(24, 22, 34, 110, 2), bx(94, 22, 104, 110, 2)), W_, 4), (many(disc(64, 66, 13)), W_, 6), (many(disc(64, 63, 4), bx(62, 64, 66, 74, 1)), DARK, 2))
+    B('boon_12', (sg(38, 116, 74, 46, 7), WD), (pl((40, 22), (56, 10), (112, 40), (118, 58), (98, 66), (88, 56), (48, 38)), EDGE, 9))
+    B('boon_13', (cut(ring(64, 64, 40, 9), many(pl((64, 64), (130, 30), (130, 66)), pl((64, 64), (-2, 98), (-2, 62)))), W_), (pl((84, 62), (126, 62), (106, 32)), W_), (pl((44, 66), (2, 66), (22, 96)), W_))
+    B('boon_14', (cut(ring(30, 94, 62, 6), pl((30, 98), (30, 200), (-80, 200), (-80, -80), (26, -80))), WD, 6), (sg(30, 32, 92, 94, 2.6), EDGE, 3), (shaft(16, 108, 116, 8, 5, 20), W_))
+    B('boon_15', (pl((40, 14), (110, 14), (110, 62), (98, 90), (75, 114), (52, 90), (40, 62)), EDGE, 10), (pl((78, 0), (70, 36), (84, 52), (66, 70), (76, 122), (58, 74), (74, 54), (60, 38)), DARK, 3), (shaft(12, 78, 86, 54, 6, 22), W_))
+    B('boon_16', (cut(many(disc(64, 56, 48), bx(16, 56, 112, 116, 2)), many(disc(64, 58, 34), bx(30, 58, 98, 140, 0))), EDGE, 7), (heart(64, 78, 1.15), BLOOD, 9), (many(pl((56, 4), (72, 4), (70, 26), (58, 26))), W_, 4))
+    B('boon_17', (ring(64, 64, 56, 4), ICE, 4), (flake(64, 64, .92, 7.5), ICE), (disc(64, 64, 10), W_))
+    # The two roads a tower can take at level three.
+    Q = lambda n, *fs: icon('path_'+n, [P(f) if callable(f) else P(*f) for f in fs], ('#3a2c20', '#120d0a') if n in ('banner', 'grip', 'flock', 'giant', 'fork', 'twin') else ('#20303e', '#0a1016'), 128)
+    Q('banner', (sg(38, 12, 38, 118, 5), WD), (pl((42, 18), (108, 18), (94, 44), (108, 70), (42, 70)), BLOOD), (star(66, 44, 5, 17, 7), W_, 5))
+    Q('lookout', (pl((10, 64), (36, 40), (64, 32), (92, 40), (118, 64), (92, 88), (64, 96), (36, 88)), EDGE), (disc(64, 64, 22), SKY), (disc(64, 64, 10), DARK))
+    Q('grip', (flake(42, 44, .66), ICE), (flake(88, 60, .5), ICE), (flake(50, 96, .5), ICE))
+    Q('mercy', (flake(64, 64, .98), ICE), (sword, EDGE))
+    Q('flock', (shaft(24, 112, 40, 16, 5, 17), W_), (shaft(64, 116, 64, 8, 5, 17), W_), (shaft(104, 112, 88, 16, 5, 17), W_))
+    Q('sky', (pl((8, 66), (44, 72), (64, 94), (84, 72), (120, 66), (102, 94), (64, 122), (26, 94)), SKY), (shaft(64, 92, 64, 6, 8, 25), W_))
+    Q('giant', (crown(0, 28, .72), W_, 7), (many(sg(64, 4, 64, 34, 10), pl((36, 34), (92, 34), (64, 70))), BLOOD))
+    Q('fire', (many(disc(64, 84, 32), pl((64, 4), (94, 66), (92, 92), (34, 92), (30, 58), (46, 40), (52, 54))), FIRE, 14), (many(disc(64, 94, 16), pl((66, 48), (80, 88), (50, 88))), W_, 9))
+    Q('fork', (many(sg(64, 118, 64, 70, 7), sg(64, 72, 26, 24, 6), sg(64, 72, 64, 14, 6), sg(64, 72, 102, 24, 6)), SKY, 5), (many(disc(24, 22, 11), disc(64, 14, 11), disc(104, 22, 11)), W_))
+    Q('thunder', (bolt(0, 0, 1.04), W_, 10))
+    Q('twin', (shaft(16, 92, 92, 16, 6, 20), W_), (shaft(38, 116, 114, 40, 6, 20), W_))
+    Q('eye', (ring(64, 64, 40, 5), EDGE, 5), (many(bx(61, 8, 67, 42, 1), bx(61, 86, 67, 120, 1), bx(8, 61, 42, 67, 1), bx(86, 61, 120, 67, 1)), EDGE, 3), (disc(64, 64, 9), FIRE))
 def jobs():
     # What a tower does, as one bold shape in old gold that still reads at twenty pixels.
     W_ = ('#fbe6b0', '#c08a45'); P = lambda fn, c=W_, b=6, s=.55: (fn, c[0], c[1], b, s); J = lambda n, *fs: icon('job_'+n, [P(f) if callable(f) else P(*f) for f in fs], None, 64)
@@ -82,3 +139,4 @@ a = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 if not a or 'frames' in a: frames()
 if not a or 'icons' in a: icons()
 if not a or 'jobs' in a: jobs()
+if not a or 'boons' in a: boons()

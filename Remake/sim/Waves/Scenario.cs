@@ -41,10 +41,14 @@ namespace FrostMaze.Simulation
         // Towers placed since the last wave sell for exactly what they cost.
         public bool FreeRevision;
         public float RelaxedHealth=.7f,HardHealth=1.4f;
+        public float[] CrewHealth={1,1,1,1};  // creep health for one to four builders, who split one purse
         public float MixedAirDamage=1; // share of its damage a ground-and-air tower does to flyers
         /// <summary>What sets a map's whole host apart: how much of a slow takes hold, and how much of a blast or chain reaches those it was not aimed at.</summary>
         public float SlowShare=1,BlastShare=1;
         public float UpgradeDamage=1.6f; // damage factor of each tower level
+        public float MasterDamage=1.75f; // and of the last one, where a path adds the rest
+        /// <summary>Whether towers part ways at level three, and whether fallen bosses leave boons.</summary>
+        public bool Paths,Boons;
         // Drop walkers' intermediate waypoints: every creep takes the shortest open road to the gate,
         // so towers alone shape the maze and no wall can shorten a road by covering a waypoint.
         public Scenario DirectRoads()

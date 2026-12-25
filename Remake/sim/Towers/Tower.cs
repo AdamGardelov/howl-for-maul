@@ -8,6 +8,14 @@ namespace FrostMaze.Simulation
         public float Fill = 0.86f, Health = 100, Damage = 8, Interval = 0.65f, Range = 3.6f;
         public float SplashRadius, SlowFraction, SlowDuration;
         public int ChainTargets;
+        /// <summary>Added damage against bosses and giants, against unhurt creeps and against slowed ones.</summary>
+        public float Giant, Fresh, Cold;
+        /// <summary>Share of health under which a creep it hits falls at once, and share of a hit that burns on over three seconds.</summary>
+        public float Finish, Burn;
+        /// <summary>Further creeps shot at with every shot, and further layers taken off a shell.</summary>
+        public int Extra, Cracks;
+        /// <summary>Ignores armour, and does full damage to flyers although it also shoots at the ground.</summary>
+        public bool Pierces, FullAir;
         public TowerSpec Copy() => (TowerSpec)MemberwiseClone();
         public bool TargetsGround = true, TargetsAir = true;
     }
@@ -35,6 +43,8 @@ namespace FrostMaze.Simulation
         /// <summary>Stands beside glowing flowers: fires faster.</summary>
         public bool Fed;
         public int Id, Design, Level=1;
+        /// <summary>Which of its two paths a level three tower took, 1 or 2. Zero until then.</summary>
+        public int Path;
         // Wave after which this was placed; fresh towers refund in full.
         public int PlacedAfter=-2, Paid;
         public float CellX, CellY;

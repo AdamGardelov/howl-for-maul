@@ -12,6 +12,20 @@ public sealed partial class Battle
     /// <summary>Kills close together in place and time share one number, so a swarm pays out readable sums.</summary>
     void Earned(Vector3 at, int gold) { for (int i = Gains.Count - 1; i >= 0; i--) { var g = Gains[i]; if (g.T < .45f && (g.At - at).Length() < 1.9f) { g.Gold += gold; g.T = Math.Min(g.T, .12f); return; } } Gains.Add(new Pop { At = at, Gold = gold }); }
     void Pops(float dt) { for (int i = Gains.Count - 1; i >= 0; i--) { Gains[i].T += dt; if (Gains[i].T > 1.25f) Gains.RemoveAt(i); } }
+    // ---- what a finished wall is worth
+    public sealed class Cheer { public Vector3 At; public float Seconds, Total, T; } public readonly List<Cheer> Praise = new(); (Vector2 At, int Serial, float T)? owed; int streak; float since = 9;
+    /// <summary>The boss that last got through, the last creep to fall, and the one that fell nearest the gate.</summary>
+    public (string Name, int Wave, float Share) Through; public Vector2 LastFell; public (string Name, int Wave, float Far) Nearest;
+    /// <summary>Something was just ordered here: say what it did for the road as soon as that is known.</summary>
+    public void Expect(Vector2 at) => owed = (at, Plan.Serial, 0);
+    void Praised(float dt)
+    {
+        since += dt; for (int i = Praise.Count - 1; i >= 0; i--) if ((Praise[i].T += dt) > 1.9f) Praise.RemoveAt(i); if (owed is not { } o) return; if (o.T > 1.5f) { owed = null; return; } owed = (o.At, o.Serial, o.T + dt); if (Plan.Serial == o.Serial) return; owed = null;
+        var (s, lane, shut) = Planner.Compare(Plan.Was, Plan.Now); if (shut >= 0 || lane < 0 || Math.Abs(s) < .1f) return; Praise.Add(new Cheer { At = W(o.At, .3f), Seconds = s, Total = Plan.Now[lane].Seconds }); if (s < 0) { streak = 0; return; }
+        streak = since < 5 ? Math.Min(streak + 1, scale.Length - 1) : 0; since = 0; Sound.Chime("gain", scale[streak] * (s >= 3 ? 1.12246f : 1), .45f + Math.Min(.35f, s * .1f)); Fx.Puff(Fx.S.Ring, W(o.At, .15f), default, .5f, .7f, 3.2f + Math.Min(4, s), new(.5f, 1.5f, .45f, .9f), new(.3f, 1, .3f, 0));
+    }
+    /// <summary>Wall after wall, the note climbs.</summary>
+    static readonly float[] scale = { 1, 1.12246f, 1.25992f, 1.49831f, 1.68179f, 2, 2.24492f, 2.51984f };
     void Pinned(float dt)
     {
         for (int i = Pins.Count - 1; i >= 0; i--) { var p = Pins[i]; p.T += dt; if (p.T > 7) { Pins.RemoveAt(i); continue; } var c = Cast.Players[p.Player % 4].Lightened(.25f); float a = Math.Min(1, (7 - p.T) * 1.2f); Ring(p.At, .55f + .10f * MathF.Sin(p.T * 7), new(c, a), .10f, .08f); float w = p.T % 1.4f / 1.4f; Ring(p.At, .6f + 1.7f * w, new(c, a * (1 - w)), .05f, .08f); }

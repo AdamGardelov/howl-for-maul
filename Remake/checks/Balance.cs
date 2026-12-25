@@ -17,6 +17,8 @@ static class Balance
     public static readonly Skill Casual=new Skill{Name="casual",Rows=1,Spend=.75f,Slop=.35f},Solid=new Skill{Name="solid",Rows=3,Spend=.95f,Slop=.10f},Expert=new Skill{Name="expert",Rows=6,Spend=1,Slop=0};
     public sealed class Outcome{public bool Won;public int Lives,Wave,Towers;public List<int> Leaks=new List<int>();public float Slowdown;}
     /// <summary>Rough search while tuning: one shopping habit, a narrower range.</summary>
+    /// <summary>Always take this boon when it is dealt, or this path; -1 and 0 leave it to the bot.</summary>
+    public static int Boons=-1,Paths;
     public static bool Quick;public static RemakeRules.Tuning Trial;
     static int Orders(string map)=>map=="iron"?8:4;
     public static Scenario Map(bool iron)=>Map(iron?"iron":"winter");
@@ -57,16 +59,22 @@ static class Balance
     static readonly ConcurrentDictionary<(string,int),List<int>> rowEnds=new ConcurrentDictionary<(string,int),List<int>>();
     /// <summary>How many maze cells somebody this rich would have built: whole rows, for at most a third of it all.</summary>
     public static int RowsFor(string map,Skill skill,Scenario c,int[] roster,float wealth){Plan(map,skill.Rows);int cheapest=roster.Min(d=>c.Catalog[d].Cost);return rowEnds[(map,skill.Rows)].Where(e=>e*cheapest<=.3f*wealth).DefaultIfEmpty(0).Max();}
-    static float Crowd(TowerSpec s,float blast)=>1+(Math.Min(2.4f,s.SplashRadius*1.35f)+.65f*s.ChainTargets)*blast;
+    static float Crowd(TowerSpec s,float blast)=>1+(Math.Min(2.4f,s.SplashRadius*1.35f)+.65f*Math.Min(5,s.ChainTargets))*blast+.75f*s.Extra;
     public static float Power(TowerSpec s)=>s.Damage/s.Interval*Crowd(s,1);
     /// <summary>The same for somebody who knows this map's creeps.</summary>
-    static float Power(TowerSpec s,Scenario c,WaveSpec v){float d=World.Pierce(s.Damage,v);if(v.Shell>0)d*=v.Health/(v.Health+v.Shell*d);return d/s.Interval*Crowd(s,c.BlastShare);}
+    static float Power(TowerSpec s,Scenario c,WaveSpec v){float d=s.Damage*Forecast.Edge(s,v);if(!s.Pierces)d=World.Pierce(d,v);if(v.Shell>0)d*=v.Health/(v.Health+v.Shell/(1f+s.Cracks)*d);return d/s.Interval*Crowd(s,c.BlastShare);}
     public static float Seen(float[] t,TowerSpec s,bool air,int lane){int o=16*lane+(air?8:0);float r=Math.Max(0,Math.Min(6.99f,(s.Range-3)*2));int i=(int)r;float k=r-i;return t[o+i]*(1-k)+t[o+Math.Min(7,i+1)]*k;}
     /// <summary>One shopping trip before wave `next`: maze first when firepower suffices, otherwise the best value weapon, swap or upgrade.</summary>
     static void Shop(World w,int next,string map,Skill skill,(List<V2> cells,int walls,Dictionary<V2,float[]> reach,float slow) plan,int[] roster,Random rng)
     {
         var c=w.Config;int filler=roster.OrderBy(d=>c.Catalog[d].Cost).First();float purse(){return w.Gold;}
-        bool Put(V2 at,int d){w.Players[0].Position=new V2(at.X+.5f,at.Y+.5f);w.SelectedDesign=d;bool ok=w.Build(at.X,at.Y,out string why);if(!ok&&Environment.GetEnvironmentVariable("WHY")!=null)Console.WriteLine($"{at.X},{at.Y} d{d} gold {w.Gold}: {why}");return ok;}
+        bool Put(V2 at,int d){w.Players[w.ActivePlayer].Position=new V2(at.X+.5f,at.Y+.5f);w.SelectedDesign=d;bool ok=w.Build(at.X,at.Y,out string why);if(!ok&&Environment.GetEnvironmentVariable("WHY")!=null)Console.WriteLine($"{at.X},{at.Y} d{d} gold {w.Gold}: {why}");return ok;}
+while(w.Offer(w.ActivePlayer) is int[] hand) {
+            // An average player: any of the three will do, except those only a maze built around them can use.
+            var fine=Enumerable.Range(0,3).Where(i=>(BoonKind)hand[i]!=BoonKind.LoneWolves&&(BoonKind)hand[i]!=BoonKind.EasyComeEasyGo).ToArray();w.ChooseBoon(fine.Length==0?0:Boons>=0&&Array.IndexOf(hand,Boons)>=0?Array.IndexOf(hand,Boons):fine[rng.Next(fine.Length)],out _);
+        }
+        // What each design is worth to this player at every level, boons included.
+        var fit=new Dictionary<(int,int,int),TowerSpec>();TowerSpec Fit(int d,int level,int path){if(!fit.TryGetValue((d,level,path),out var s)){var from=w.Grid.Towers.Find(t=>t.Design==d&&w.TowerOwner(t.Id)==w.ActivePlayer);s=w.Fitted(from??new Tower{Id=-1,Design=d,CellX=-9,CellY=-9,Spec=c.Catalog[d].Spec},level,path);s.Range=c.Catalog[d].Spec.Range+.35f*(level-1)+(path==2&&s.Range>c.Catalog[d].Spec.Range+1.3f?1:0);fit[(d,level,path)]=s;}return s;}
 var shut=new HashSet<V2>();var swapped=new HashSet<V2>();int swaps=0;bool once=Environment.GetEnvironmentVariable("FLIP")==null;float reserve=(1-skill.Spend)*purse();float wealth=purse()+w.Grid.Towers.Sum(t=>c.Catalog[t.Design].Cost*(t.Level==1?1:t.Level==2?2:4));
             // Only whole rows slow anyone, so buy as many as a third of everything owned pays for, and finish them.
             int rowsWanted=RowsFor(map,skill,c,roster,wealth);
@@ -83,35 +91,37 @@ var shut=new HashSet<V2>();var swapped=new HashSet<V2>();int swaps=0;bool once=E
                 if(gap&&(!firepowerFirst||guard>2*L)&&c.Catalog[filler].Cost<=purse()-reserve){if(!Put(hole,filler))shut.Add(hole);continue;}
                 var wg=haveG.Select((h,l)=>gl[l]/(h*h)).ToArray();var wa=haveA.Select((h,l)=>l<roads?needA/(h*h):0).ToArray();
                 double best=0;V2 spot=default;int design=-1;Tower up=null;
+                bool Lift(Tower t){int path=0;if(w.PathDue(t)){path=Paths>0?Paths:1;if(Paths==0){var r=plan.reach[new V2(t.CellX,t.CellY)];float Of(TowerSpec q){float sum=0;for(int l=0;l<L;l++)sum+=(q.TargetsGround?wg[l]*(Seen(r,q,false,l)+.5f):0)+(q.TargetsAir?wa[l]*(q.TargetsGround&&!q.FullAir?c.MixedAirDamage:1)*(Seen(r,q,true,l)+.5f):0);return Power(q,c,foe)*sum;}path=Of(Fit(t.Design,3,2))>Of(Fit(t.Design,3,1))?2:1;}}return w.Upgrade(t.Id,path,out _);}
                 int full=0;for(int i=0;i<plan.walls;i++)if(w.Grid.At(plan.cells[i].X+.5f,plan.cells[i].Y+.5f)!=null)full++;int goal=1;
                 for(int ci=0;ci<plan.cells.Count;ci++) {
                     // A planned wall row is only bought in order; free spots beside the road are always on offer.
                     if(ci>=Math.Max(rowsWanted,6)&&ci<plan.walls)continue;
                     var cell=plan.cells[ci];if(shut.Contains(cell))continue;var here=w.Grid.At(cell.X+.5f,cell.Y+.5f);var r=plan.reach[cell];
-                    float Worth(TowerSpec s,int lift){if(s.Damage<=0)return 0;var q=s;if(lift>0){q=s.Copy();q.Damage*=(float)Math.Pow(c.UpgradeDamage,lift);q.Range+=.35f*lift;}float sum=0;for(int l=0;l<L;l++)sum+=(q.TargetsGround?wg[l]*(Seen(r,q,false,l)+.5f):0)+(q.TargetsAir?wa[l]*(q.TargetsGround?c.MixedAirDamage:1)*(Seen(r,q,true,l)+.5f):0);return Power(q,c,foe)*sum;}
-                    float now=here==null?0:Worth(here.Spec,0);double noise=1-skill.Slop*rng.NextDouble();
+                    float Worth(TowerSpec q){if(q.Damage<=0)return 0;float sum=0;for(int l=0;l<L;l++)sum+=(q.TargetsGround?wg[l]*(Seen(r,q,false,l)+.5f):0)+(q.TargetsAir?wa[l]*(q.TargetsGround&&!q.FullAir?c.MixedAirDamage:1)*(Seen(r,q,true,l)+.5f):0);return Power(q,c,foe)*sum;}
+                    (float,int) Top(int d){float a=Worth(Fit(d,3,1)),b=Worth(Fit(d,3,2));return b>a?(b,2):(a,1);}
+                    if(here!=null&&w.TowerOwner(here.Id)!=w.ActivePlayer)continue;float now=here==null?0:Worth(here.Spec);double noise=1-skill.Slop*rng.NextDouble();
                     foreach(int d in roster) {
                         var t=c.Catalog[d];if(t.Spec.Damage<=0||here!=null&&(swapped.Contains(cell)||here.Design==d||c.Catalog[here.Design].WoodCost>0)||t.WoodCost>w.Wood||!w.RequirementsMet(d))continue;
                         float back=here==null?0:w.SaleRefund(here.Id);
                         for(int level=1;level<=(next<3?1:next<6?2:3);level++) { // nobody opens with one costly tower and three empty roads
                             float price=t.Cost*(level==1?1:level==2?2:4)-back;if(price>purse()-reserve)break;
-                            float gain=Worth(t.Spec,level-1)-now;if(t.Spec.SlowFraction>0&&level==1&&w.Grid.Towers.Count(q=>q.Spec.SlowFraction>0&&V2.Distance(q.Center,new V2(cell.X+.5f,cell.Y+.5f))<5)==0)for(int l=0;l<L;l++)gain+=.25f*haveG[l]*wg[l]*Math.Min(1,Seen(r,t.Spec,false,l)/3)*t.Spec.SlowFraction*c.SlowShare;
+                            float gain=(level==3?Top(d).Item1:Worth(Fit(d,level,0)))-now;if(t.Spec.SlowFraction>0&&level==1&&w.Grid.Towers.Count(q=>q.Spec.SlowFraction>0&&V2.Distance(q.Center,new V2(cell.X+.5f,cell.Y+.5f))<5)==0)for(int l=0;l<L;l++)gain+=.25f*haveG[l]*wg[l]*Math.Min(1,Seen(r,t.Spec,false,l)/3)*t.Spec.SlowFraction*c.SlowShare;
                             double score=gain/Math.Max(3,price)*noise;if(score>best){best=score;spot=cell;design=d;goal=level;up=null;}
                         }
                     }
-                    if(here!=null&&next>1&&here.Spec.Damage>0&&here.Level<(next<6?2:3)&&w.UpgradeCost(here)<=purse()-reserve){double score=(Worth(here.Spec,1)-now)/w.UpgradeCost(here)*noise;if(score>best){best=score;up=here;design=-1;}}
+                    if(here!=null&&next>1&&here.Spec.Damage>0&&here.Level<(next<6?2:3)&&w.UpgradeCost(here)<=purse()-reserve){double score=((here.Level==2?Top(here.Design).Item1:Worth(Fit(here.Design,2,0)))-Worth(Fit(here.Design,here.Level,0)))/w.UpgradeCost(here)*noise;if(score>best){best=score;up=here;design=-1;}}
                 }
-                if(best<=0)break;if(up!=null){if(!w.Upgrade(up.Id,out _))shut.Add(new V2(up.CellX,up.CellY));}else{bool swap=w.Grid.At(spot.X+.5f,spot.Y+.5f)!=null;if(swap){swaps++;if(once)swapped.Add(spot);}if(!Put(spot,design)){shut.Add(spot);continue;}var built=w.Grid.At(spot.X+.5f,spot.Y+.5f);for(int l=1;l<goal&&built!=null;l++)w.Upgrade(built.Id,out _);}
+                if(best<=0)break;if(up!=null){if(!Lift(up))shut.Add(new V2(up.CellX,up.CellY));}else{bool swap=w.Grid.At(spot.X+.5f,spot.Y+.5f)!=null;if(swap){swaps++;if(once)swapped.Add(spot);}if(!Put(spot,design)){shut.Add(spot);continue;}var built=w.Grid.At(spot.X+.5f,spot.Y+.5f);for(int l=1;l<goal&&built!=null;l++)Lift(built);}
             }
             if(Environment.GetEnvironmentVariable("WHY")!=null)Console.WriteLine($"trip: {swaps} swaps, {w.Grid.Towers.Count} towers, {w.Gold} left");
             if(w.Wood>0&&roster.Length==7)foreach(int d in roster.Take(6))if(!w.Grid.Towers.Any(t=>t.Design==d)){var cell=plan.cells.FirstOrDefault(q=>w.Grid.At(q.X+.5f,q.Y+.5f) is Tower t&&t.Design==filler&&w.Grid.Towers.Count(z=>z.Design==filler)>1);if(cell.X>0)Put(cell,d);}
     }
-    public static Outcome Play(string map,int faction,Difficulty difficulty,Skill skill,float health=1,Action<Scenario> tweak=null,Action<World,int> shopped=null)
+    public static Outcome Play(string map,int faction,Difficulty difficulty,Skill skill,float health=1,Action<Scenario> tweak=null,Action<World,int> shopped=null,int players=1,int holding=-1)
     {
         var plan=Plan(map,skill.Rows);var c=Map(map);tweak?.Invoke(c);for(int i=0;i<c.Waves.Length;i++)c.Waves[i]=c.Waves[i].Scaled(health,1);
-        var w=new World(c,new MatchOptions{Difficulty=difficulty,Factions=new[]{faction,0,0,0},AutomaticWaves=false});var rng=new Random(7);var o=new Outcome{Slowdown=plan.slow};
+        var w=new World(c,new MatchOptions{Difficulty=difficulty,PlayerCount=players,Factions=Enumerable.Range(0,4).Select(i=>(faction+i)%c.Factions.Length).ToArray(),AutomaticWaves=false});if(holding>=0)w.Players[0].Boons=1<<holding;var rng=new Random(7);var o=new Outcome{Slowdown=plan.slow};
         while(!w.Finished) {
-            int next=w.WaveIndex+1;if(next>=c.Waves.Length)break;Shop(w,next,map,skill,plan,c.Factions[faction].Designs,rng);if(Environment.GetEnvironmentVariable("SHOP")!=null)Console.WriteLine($"order {faction} {difficulty} w{next+1} gold {w.Gold} rows {plan.cells.Take(plan.walls).Count(q=>w.Grid.At(q.X+.5f,q.Y+.5f)!=null)}/{plan.walls} "+string.Join(" ",w.Grid.Towers.GroupBy(z=>c.Catalog[z.Design].Name+z.Level).Select(z=>z.Key+"x"+z.Count())));
+            int next=w.WaveIndex+1;if(next>=c.Waves.Length)break;for(int p=0;p<players;p++){w.SelectPlayer(p);Shop(w,next,map,skill,plan,c.Factions[w.Players[p].Faction].Designs,rng);}w.SelectPlayer(0);if(Environment.GetEnvironmentVariable("SHOP")!=null)Console.WriteLine($"order {faction} {difficulty} w{next+1} gold {w.Gold} rows {plan.cells.Take(plan.walls).Count(q=>w.Grid.At(q.X+.5f,q.Y+.5f)!=null)}/{plan.walls} "+string.Join(" ",w.Grid.Towers.GroupBy(z=>c.Catalog[z.Design].Name+z.Level).Select(z=>z.Key+"x"+z.Count())));
             shopped?.Invoke(w,next);int leaked=w.Leaked;w.StartWave();for(int i=0;i<30*1200&&w.WaveActive&&!w.Finished;i++)w.Step();if(!w.WaveActive&&!w.Finished)w.Step();o.Leaks.Add(w.Leaked-leaked);
         }
         o.Won=w.Won;o.Lives=w.Lives;o.Wave=w.WaveIndex+1;o.Towers=w.Grid.Towers.Count;return o;
@@ -264,6 +274,16 @@ var shut=new HashSet<V2>();var swapped=new HashSet<V2>();int swaps=0;bool once=E
             Console.WriteLine($"  Boss=new[]{{{F(t.Boss.Select(x=>(float)Math.Round(x)))}}},Health=new[]{{{F(t.Health.Select(x=>(float)Math.Round(x)))}}},\n  Ground=new[]{{{F(t.Ground)}}},Air=new[]{{{F(t.Air)}}}");Console.Out.Flush();
         }
         return 0;
+    }
+    /// <summary>--power map [hands|paths|teams]: how much tougher creeps could be before a solid player loses, with each boon held from the start, with every tower on one path, and with two to four builders sharing the purse.</summary>
+    public static int Power(string[] a)
+    {
+        string map=a[1];int n=Orders(map);var what=a.Length>2?a[2]:"";var jobs=new List<(string name,int boon,int path,int players)>{("plain",-1,0,1)};
+        if(what!="paths"&&what!="teams")for(int b=0;b<Boon.All.Length;b++)jobs.Add((((BoonKind)b).ToString(),b,0,1));if(what!="hands"&&what!="teams"){jobs.Add(("first path",-1,1,1));jobs.Add(("second path",-1,2,1));}if(what!="hands"&&what!="paths")for(int k=2;k<=4;k++)jobs.Add((k+" players",-1,0,k));
+        var got=new ConcurrentDictionary<(int,int),float>();
+        foreach(int path in jobs.Select(j=>j.path).Distinct()){Paths=path;Parallel.ForEach(jobs.SelectMany((j,i)=>Enumerable.Range(0,n).Select(f=>(i,f,j))).Where(q=>q.j.path==path),new ParallelOptions{MaxDegreeOfParallelism=3},q=>{
+            float lo=.5f,hi=3;for(int i=0;i<5;i++){float mid=(float)Math.Sqrt(lo*hi);if(Play(map,q.f,Difficulty.Normal,Solid,mid,q.j.players>1?null:c=>c.Boons=false,null,q.j.players,q.j.boon).Won)lo=mid;else hi=mid;}got[(q.i,q.f)]=(float)Math.Sqrt(lo*hi);});}
+        for(int i=0;i<jobs.Count;i++)Console.WriteLine($"{map,-6} {jobs[i].name,-19} {Math.Exp(Enumerable.Range(0,n).Average(f=>Math.Log(got[(i,f)]/got[(0,f)]))):0.00}   "+string.Join(" ",Enumerable.Range(0,n).Select(f=>got[(i,f)].ToString("0.00"))));return 0;
     }
     public static int Run(string[] a)
     {

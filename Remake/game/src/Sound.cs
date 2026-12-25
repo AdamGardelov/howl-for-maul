@@ -10,15 +10,19 @@ public sealed partial class Sound : Node
         // Effects share a limiter, so forty towers firing stay loud without tearing.
         if (AudioServer.GetBusIndex("Fx") < 0) { foreach (var b in new[] { "Fx", "Air", "Music" }) { AudioServer.AddBus(); AudioServer.SetBusName(AudioServer.BusCount - 1, b); } int fx = AudioServer.GetBusIndex("Fx"); AudioServer.AddBusEffect(fx, new AudioEffectCompressor { Threshold = -16, Ratio = 3.2f, AttackUs = 900, ReleaseMs = 130, Gain = 2 }); AudioServer.AddBusEffect(fx, new AudioEffectHardLimiter { CeilingDb = -1.5f }); }
         for (int i = 0; i < 34; i++) { var p = new AudioStreamPlayer3D { Bus = "Fx", AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, PanningStrength = .75f, MaxDistance = 0 }; AddChild(p); pool.Add(new Voice { P = p }); } for (int i = 0; i < 6; i++) { var p = new AudioStreamPlayer { Bus = "Fx" }; AddChild(p); flat.Add(p); }
-        AddChild(ear = new AudioListener3D()); AddChild(music = new AudioStreamPlayer { Bus = "Music" }); AddChild(air = new AudioStreamPlayer { Bus = "Air" }); AddChild(water = new AudioStreamPlayer { Bus = "Air" }); AddChild(low = new AudioStreamPlayer { Bus = "Music", VolumeDb = -80 }); AddChild(high = new AudioStreamPlayer { Bus = "Music", VolumeDb = -80 });
+        AddChild(ear = new AudioListener3D()); AddChild(music = new AudioStreamPlayer { Bus = "Music" }); AddChild(air = new AudioStreamPlayer { Bus = "Air" }); AddChild(water = new AudioStreamPlayer { Bus = "Air" }); AddChild(low = new AudioStreamPlayer { Bus = "Music", VolumeDb = -80 }); AddChild(high = new AudioStreamPlayer { Bus = "Music", VolumeDb = -80 }); AddChild(edge = new AudioStreamPlayer { Bus = "Music", VolumeDb = -80 });
     }
     public AudioStream Loop(string n) => Endless(Get(n));
     /// <summary>How hot the fight is, 0 to 1. The heartbeat drums come in first, the full line after them, and both leave when the road is quiet.</summary>
     public void Heat(float v) => heatGoal = v;
+    /// <summary>How close the gate is to falling right now, 0 to 1: low strings over the drums.</summary>
+    public void Danger(float v) => dreadGoal = v; float dread, dreadGoal; AudioStreamPlayer edge;
+    /// <summary>A plain sound at an exact pitch.</summary>
+    public void Chime(string name, float pitch, float gain) { var s = Get(name); Tally[name] = Tally.GetValueOrDefault(name) + 1; if (s == null || Mute) return; var f = flat[nextFlat++ % flat.Count]; f.Stream = s; f.PitchScale = pitch; f.VolumeDb = Db(gain * Volume); f.Play(); }
     void Drums(float d)
     {
-        if (Mute) return; heat = Mathf.MoveToward(heat, heatGoal, d * (heatGoal > heat ? .30f : .16f)); if (heat > .01f && !low.Playing) { low.Stream = Loop("drums_low"); high.Stream = Loop("drums_high"); low.Play(); high.Play(); } else if (heat <= .005f && low.Playing) { low.Stop(); high.Stop(); }
-        if (low.Playing) { low.VolumeDb = Db(MusicVolume * .52f * Mathf.SmoothStep(0, .45f, heat)); high.VolumeDb = Db(MusicVolume * .55f * Mathf.SmoothStep(.45f, 1, heat)); } music.VolumeDb = Db(MusicVolume * (.36f + .10f * heat));
+        if (Mute) return; dread = Mathf.MoveToward(dread, dreadGoal, d * (dreadGoal > dread ? .55f : .14f)); if (dreadGoal > 0) heatGoal = Math.Max(heatGoal, .45f + .55f * dreadGoal); heat = Mathf.MoveToward(heat, heatGoal, d * (heatGoal > heat ? .30f : .16f)); if (heat > .01f && !low.Playing) { low.Stream = Loop("drums_low"); high.Stream = Loop("drums_high"); edge.Stream = Loop("drums_dread"); low.Play(); high.Play(); edge.Play(); } else if (heat <= .005f && low.Playing) { low.Stop(); high.Stop(); edge.Stop(); }
+        if (low.Playing) { low.VolumeDb = Db(MusicVolume * .52f * Mathf.SmoothStep(0, .45f, heat)); high.VolumeDb = Db(MusicVolume * .55f * Mathf.SmoothStep(.45f, 1, heat)); } if (edge.Playing) edge.VolumeDb = Db(MusicVolume * .62f * Mathf.SmoothStep(0, 1, dread)); music.VolumeDb = Db(MusicVolume * (.36f + .10f * heat) * (1 - .45f * dread));
     }
     AudioStream Get(string n) { string key = Home.Suffix + n; if (bank.TryGetValue(key, out var s)) return s; string p = "res://audio/fx/" + n + Home.Suffix + ".wav"; if (Home.Suffix.Length == 0 || !ResourceLoader.Exists(p)) p = "res://audio/fx/" + n + ".wav"; return bank[key] = ResourceLoader.Exists(p) ? GD.Load<AudioStream>(p) : null; }
     static float Db(float v) => Mathf.LinearToDb(Math.Max(.0001f, v));
@@ -41,7 +45,7 @@ public sealed partial class Sound : Node
         var s = Get(name); if (s == null) { if (Mute) Tally["MISSING " + name] = 1; return; } if (last.TryGetValue(name, out double t) && clock - t < (plain ? .04 : .07)) return; float near = 1;
         if (!plain && at != default && Rig != null) { float d = (new Vector2(at.X, -at.Z) - Rig.Focus).Length(); near = 1 / (1 + MathF.Pow(d / (6 + Rig.Distance * .4f), 2.4f)) * Mathf.Lerp(1, .55f, Rig.Zoom); if (near < .05f) return; }
         last[name] = clock; Tally[name] = Tally.GetValueOrDefault(name) + 1; if (Mute) return; float vol = gain * near * Volume * (plain ? 1 : Distant), bend = 1 + (float)(rng.NextDouble() - .5) * .13f;
-        if (plain || at == default) { var f = flat[nextFlat++ % flat.Count]; f.Stream = s; f.PitchScale = plain && name is "win" or "lose" or "horn" or "leak" or "upgrade" or "bosshorn" or "clear" or "medal" or "mark" ? 1 : bend; f.VolumeDb = Db(vol); f.Play(); return; }
+        if (plain || at == default) { var f = flat[nextFlat++ % flat.Count]; f.Stream = s; f.PitchScale = plain && name is "win" or "lose" or "horn" or "leak" or "upgrade" or "bosshorn" or "clear" or "medal" or "mark" or "arrive" or "lastblow" ? 1 : bend; f.VolumeDb = Db(vol); f.Play(); return; }
         // At most three of one sound; when full, the quietest oldest voice gives way.
         int same = 0; Voice free = null, weak = null; foreach (var v in pool) { if (!v.P.Playing) { free ??= v; continue; } if (v.Name == name) same++; float w = v.Weight / (1 + (float)(clock - v.Since) * 3); if (weak == null || w < weak.Weight / (1 + (float)(clock - weak.Since) * 3)) weak = v; } if (same >= 3) return; var pick = free ?? (weak.Weight < vol * 1.4f ? weak : null); if (pick == null) return;
         pick.Name = name; pick.Since = clock; pick.Weight = vol; pick.P.Stream = s; pick.P.PitchScale = bend; pick.P.VolumeDb = Db(vol); pick.P.GlobalPosition = at; pick.P.Play();

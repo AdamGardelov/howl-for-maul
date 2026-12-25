@@ -105,13 +105,16 @@ namespace FrostMaze.Simulation
         public static float Pierce(float damage,WaveSpec v)=>v.Armour<=0?damage:Math.Max(damage*.2f,damage-v.Armour);
         void Hit(Enemy enemy,Tower tower,bool direct)
         {
-            var spec=tower.Spec;float d=enemy.Spec.Flying&&spec.TargetsGround?spec.Damage*Config.MixedAirDamage:spec.Damage;
+            var spec=tower.Spec;float d=enemy.Spec.Flying&&spec.TargetsGround&&!spec.FullAir?spec.Damage*Config.MixedAirDamage:spec.Damage;
+            if(spec.Giant>0&&(enemy.Spec.Boss||enemy.Spec.Giant))d*=1+spec.Giant;if(spec.Fresh>0&&enemy.Health>=enemy.Spec.Health)d*=1+spec.Fresh;if(spec.Cold>0&&enemy.SlowRemaining>0)d*=1+spec.Cold;
             if(!direct)d*=enemy.Spec.Trait==Trait.Hide?Math.Min(HideBlock,Config.BlastShare):Config.BlastShare;
-            d=Pierce(d,enemy.Spec);if(enemy.Shell>0){if(direct)enemy.Shell--;d=0;}
+            if(!spec.Pierces)d=Pierce(d,enemy.Spec);if(enemy.Shell>0){if(direct)enemy.Shell=Math.Max(0,enemy.Shell-1-spec.Cracks);d=0;}
             if(enemy.Tucked>0)d*=TuckBlock;
             if(enemy.Shield>0){float held=Math.Min(enemy.Shield,d);enemy.Shield-=held;d-=held;}
             float real=Math.Min(d,Math.Max(0,enemy.Health));tower.Dealt+=real;tower.WaveDealt+=real;if(enemy.Health>0&&enemy.Health<=d)tower.Kills++;
             enemy.Health-=d;
+            if(spec.Burn>0&&d>0){float rate=d*spec.Burn/3;if(enemy.BurnTime<=0||rate>=enemy.Burning){enemy.Burning=rate;enemy.BurnTime=3;enemy.BurnBy=tower.Id;}}
+            if(spec.Finish>0&&real>0&&enemy.Health>0&&enemy.Health<enemy.Spec.Health*(enemy.Spec.Boss?spec.Finish/3:spec.Finish)){tower.Dealt+=enemy.Health;tower.WaveDealt+=enemy.Health;tower.Kills++;enemy.Health=0;}
             float slow=enemy.Spec.Trait==Trait.Unslowed?0:enemy.Spec.Boss?spec.SlowFraction*.5f:spec.SlowFraction;slow*=Config.SlowShare;
             if(slow>0&&(enemy.SlowRemaining<=0||slow>=enemy.SlowFraction)) {enemy.SlowFraction=slow;enemy.SlowRemaining=spec.SlowDuration;}
         }

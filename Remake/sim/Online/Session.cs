@@ -134,11 +134,12 @@ namespace FrostMaze.Simulation.Online
                 case ActionKind.Cancel:World.MoveBuilder(World.BuilderPosition);break;
                 case ActionKind.Sell:message=World.Sell(o.X,o.Y)?"Tower removed.":"No owned tower here.";break;
                 case ActionKind.ChooseFaction:World.ChooseFaction(o.Target,out message);break;
-                case ActionKind.Upgrade:World.Upgrade(o.Target,out message);break;
+                case ActionKind.Upgrade:World.Upgrade(o.Target,o.Design,out message);break;
                 case ActionKind.Aim:World.SetAim(o.Target,(Aim)o.Design);break;
                 // Target holds the receiver in its last three bits, the amount above them.
                 case ActionKind.Gift:World.Gift(o.Target&7,o.Target>>3,out message);if(message.StartsWith("Sent")&&(o.Target&7)==LocalSlot)Notice=members[o.Player].Name+" sent you "+(o.Target>>3)+" gold.";break;
                 case ActionKind.Mark:Marks.Add(new MapMark{Player=o.Player,At=new V2(o.X,o.Y),Serial=++markSerial});if(Marks.Count>12)Marks.RemoveAt(0);break;
+                case ActionKind.Boon:World.ChooseBoon(o.Target,out message);break;
                 case ActionKind.FightOn:World.FightOn();break;
                 case ActionKind.Launch:message=World.StartWave()?"Wave launched.":"Wave cannot start yet.";break;
             }

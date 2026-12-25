@@ -21,7 +21,7 @@ namespace FrostMaze.Simulation
         {
             // How many creeps one shot really touches depends on how tightly they walk.
             float more=0;if(s.SplashRadius>0)more+=Math.Min(5,1.5f*s.SplashRadius/Math.Max(.18f,gap));if(s.ChainTargets>0)more+=Math.Min(s.ChainTargets,3/Math.Max(.18f,gap));
-            return 1+Math.Min(more,v.Count-1)*(v.Trait==Trait.Hide?Math.Min(World.HideBlock,blast):blast);
+            return 1+Math.Min(more,v.Count-1)*(v.Trait==Trait.Hide?Math.Min(World.HideBlock,blast):blast)+Math.Min(s.Extra,v.Count-1)*.8f;
         }
         /// <summary>Seconds each gun has a single walker of this wave within reach, slows included.</summary>
         static float[] Dwell(Gun[] guns,List<V2> path,List<float> drag,WaveSpec v,float bite,out float gap)
@@ -39,11 +39,17 @@ namespace FrostMaze.Simulation
         }
         /// <summary>How much more than its health a creep takes to bring down, for the tricks that cost shots.</summary>
         static float Tough(WaveSpec v)=>v.Trait==Trait.Hermit?1.3f:v.Trait==Trait.Chiller?1.35f:v.Trait==Trait.Bomber?1.15f:v.Trait==Trait.Undying?1+World.RiseShare:v.Trait==Trait.Shatterer?1.25f:v.Trait==Trait.Devourer?1.2f:v.Trait==Trait.Surger?1.1f:1;
+        /// <summary>What a tower's gifts add against this creep, on average over the creep's life.</summary>
+        public static float Edge(TowerSpec s,WaveSpec v)
+        {
+            float k=1;if(s.Giant>0&&(v.Boss||v.Giant))k*=1+s.Giant;if(s.Cold>0&&v.Trait!=Trait.Unslowed)k*=1+s.Cold*(s.SlowFraction>0?.85f:.5f);
+            if(s.Fresh>0)k*=1+s.Fresh*Math.Min(1,s.Damage/Math.Max(1,v.Health));return k*(1+s.Burn*.7f)/(1-(v.Boss?s.Finish/3:s.Finish));
+        }
         static float Dps(TowerSpec s,WaveSpec v,float mixed)
         {
-            if(v.Flying?!s.TargetsAir:!s.TargetsGround)return 0;float d=World.Pierce(s.Damage*(v.Flying&&s.TargetsGround?mixed:1),v);
+            if(v.Flying?!s.TargetsAir:!s.TargetsGround)return 0;float raw=s.Damage*(v.Flying&&s.TargetsGround&&!s.FullAir?mixed:1)*Edge(s,v),d=s.Pierces?raw:World.Pierce(raw,v);
             // Shots spent on the shell count for nothing, so a heavy gun loses the most.
-            if(v.Shell>0){float hits=(float)Math.Ceiling(v.Health/d);d=v.Health/(hits+v.Shell);return d/s.Interval;}
+            if(v.Shell>0){float hits=(float)Math.Ceiling(v.Health/d);d=v.Health/(hits+v.Shell/(1f+s.Cracks));return d/s.Interval;}
             return Math.Min(d,v.Health)/s.Interval*(d>=v.Health?1:v.Health/d/(float)Math.Ceiling(v.Health/d));
         }
         internal static List<V2> Flight(LaneSpec lane){var l=new List<V2>{lane.Spawn};var from=lane.Spawn;foreach(var to in lane.FlightRoute){float len=V2.Distance(from,to);for(float f=.25f;f<len;f+=.25f)l.Add(from+(to-from)/len*f);l.Add(to);from=to;}return l;}

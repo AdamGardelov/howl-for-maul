@@ -42,7 +42,11 @@ public sealed partial class Game : Node3D
     public void TogglePause() => Session?.Send(new Packet { Kind = Kind.PauseVote });
     public void SetSpeed(int i) => Session?.Send(new Packet { Kind = Kind.Speed, A = i });
     public void Launch() { if (World.WaveActive || World.Finished) return; Store(); Issue(new Order { Kind = ActionKind.Launch }); }
-    public void Upgrade() { if (Battle.Group.Count > 1) { foreach (var t in World.Grid.Towers) if (Battle.Group.Contains(t.Id) && t.Level < 3) Issue(new Order { Kind = ActionKind.Upgrade, Target = t.Id }); } else if (Battle.Selected >= 0) Issue(new Order { Kind = ActionKind.Upgrade, Target = Battle.Selected }); }
+    /// <summary>One level up for everything selected. Level one towers go first; when none is left, the rest take the path.</summary>
+    public void Upgrade(int path = 1)
+    {
+        var all = World.Grid.Towers.Where(t => (Battle.Group.Count > 1 ? Battle.Group.Contains(t.Id) : t.Id == Battle.Selected) && t.Level < 3).ToList(); bool young = all.Any(t => !World.PathDue(t)); foreach (var t in all) if (World.PathDue(t) != young) Issue(new Order { Kind = ActionKind.Upgrade, Target = t.Id, Design = young ? 0 : path });
+    }
     public void Sell() { if (Battle.Group.Count > 1) { foreach (var g in World.Grid.Towers) if (Battle.Group.Contains(g.Id)) Issue(new Order { Kind = ActionKind.Sell, X = g.CellX + .1f, Y = g.CellY + .1f }); return; } var t = World.Grid.Find(Battle.Selected); if (t != null) Issue(new Order { Kind = ActionKind.Sell, X = t.CellX + .1f, Y = t.CellY + .1f }); }
     public void Cancel() => Issue(new Order { Kind = ActionKind.Cancel });
     public void Arm(int design) { Battle.Design = design; Battle.Building = true; Battle.Selected = Battle.SelectedFoe = -1; Battle.Group.Clear(); Moving = false; from = null; Battle.Line.Clear(); Battle.LineOk.Clear(); Battle.Twins.Clear(); Battle.TwinOk.Clear(); }
@@ -67,6 +71,7 @@ public sealed partial class Game : Node3D
         }
         else if (Valid(Battle.Cursor.X, Battle.Cursor.Y, out why)) { var c = new V2(Battle.Cursor.X, Battle.Cursor.Y); V2? twin = TwinFor(c); Place(c); Remember(c, twin); if (twin is { } t) there.Add(t); n = 1; }
         foreach (var t in there) Place(t);
+        if (n > 0) { var at = Battle.Cursor; if (Battle.Line.Count > 0) { var up = Battle.Line.Where((_, i) => Battle.LineOk[i]).DefaultIfEmpty(Battle.Line[^1]).ToList(); at = new(up.Average(c => c.X), up.Average(c => c.Y)); } Battle.Expect(at + new Vector2(.5f, .5f)); }
         Battle.Line.Clear(); Battle.LineOk.Clear(); Battle.Twins.Clear(); Battle.TwinOk.Clear(); from = null; if (n == 0) { Hud.Say(why, Ui.Bad); Sound.Play("deny", default, .6f, true); } else Sound.Play("click", default, .5f, true);
     }
     /// <summary>Take back the latest plan, or the latest tower that has not seen a wave yet.</summary>
@@ -88,8 +93,10 @@ public sealed partial class Game : Node3D
         void Add(V2 c) { var o = Across(c); bool Hits(V2 q) => Math.Abs(q.X - o.X) < 1 && Math.Abs(q.Y - o.Y) < 1; if (Hits(c) || Battle.Line.Exists(Hits)) return; Battle.Twins.Add(o); Battle.TwinOk.Add(Valid(o.X, o.Y, out _)); }
     }
     V2? TwinFor(V2 c) { var o = Across(c); for (int i = 0; i < Battle.Twins.Count; i++) if (Battle.TwinOk[i] && Battle.Twins[i].Equals(o)) return o; return null; }
+    /// <summary>Only for a builder alone: with friends about, half of what it puts up would be on somebody else's side.</summary>
+    public bool Mirrors => Alone;
     /// <summary>Turn mirror building on or off. While it is on, choosing a tower also chooses its twin, so upgrades and sales reach both.</summary>
-    public void ToggleMirror() { Battle.Mirror = !Battle.Mirror; Reflect(); Pair(); Hud.Say(Battle.Mirror ? "Building on both sides." : "Building on one side."); Sound.Play("click", default, .5f, true); }
+    public void ToggleMirror() { if (!Mirrors) return; Battle.Mirror = !Battle.Mirror; Reflect(); Pair(); Hud.Say(Battle.Mirror ? "Building on both sides." : "Building on one side."); Sound.Play("click", default, .5f, true); }
     void Pair()
     {
         if (!Battle.Mirror) return; var chosen = Battle.Group.Count > 0 ? Battle.Group.ToList() : Battle.Selected >= 0 ? new List<int> { Battle.Selected } : new();
@@ -111,7 +118,7 @@ public sealed partial class Game : Node3D
     }
     void Events()
     {
-        if (Session.Notice != lastNotice) { lastNotice = Session.Notice; Hud.Say(lastNotice); } Turn(); if (World.WaveIndex != lastWave) { lastWave = World.WaveIndex; if (lastWave >= 0) { var w = World.PreviewWave(lastWave); if (w.Chief != null) { Sky.AtLeast = lastWave >= 19 ? 4 : 3; Hud.Announce(Cast.EnemyName(w.Chief), $"Boss of wave {lastWave + 1}, on the {Battle.Plan.Names[World.ChiefLane(lastWave)].ToLowerInvariant()} road", 5, true); Hud.Say(Cast.EnemyNote(w.Chief), Ui.Cream); Sound.Play("bosshorn", default, .9f, true); } else { Hud.Announce($"Wave {lastWave + 1}", Cast.EnemyName(w), 3, false); Hud.Say(Cast.EnemyNote(w), Ui.Cream); Sound.Play("horn", default, .7f, true); } } }
+        if (Session.Notice != lastNotice) { lastNotice = Session.Notice; Hud.Say(lastNotice); } Turn(); if (World.WaveIndex != lastWave) { lastWave = World.WaveIndex; if (lastWave >= 0) { var w = World.PreviewWave(lastWave); if (w.Chief != null) { Sky.AtLeast = lastWave >= 19 ? 4 : 3; Hud.Announce($"Wave {lastWave + 1}", $"Something huge is coming down the {Battle.Plan.Names[World.ChiefLane(lastWave)].ToLowerInvariant()} road", 4, true); Hud.Say(Cast.EnemyNote(w.Chief), Ui.Cream); Sound.Play("bosshorn", default, .9f, true); } else { Hud.Announce($"Wave {lastWave + 1}", Cast.EnemyName(w), 3, false); Hud.Say(Cast.EnemyNote(w), Ui.Cream); Sound.Play("horn", default, .7f, true); } } }
         if (World.Finished && !ended) { ended = true; Finish(); }
     }
     void Point()
@@ -129,7 +136,7 @@ public sealed partial class Game : Node3D
     public void FindBuilder() => Rig.Goal = new(World.BuilderPosition.X, World.BuilderPosition.Y);
     void Keys(float dt)
     {
-        if (Hud.Menu || World.Finished || Sweeping || Hud.Typing || Director == null && !GetWindow().HasFocus()) return; var v = Vector2.Zero; bool K(Key k) => Input.IsPhysicalKeyPressed(k); if (K(Settings.At("left"))) Rig.Turn(-dt * 1.9f); if (K(Settings.At("right"))) Rig.Turn(dt * 1.9f); if (K(Settings.At("builder"))) { FindBuilder(); return; } if (K(Key.W) || K(Key.Up)) v.Y++; if (K(Key.S) || K(Key.Down)) v.Y--; if (K(Key.A) || K(Key.Left)) v.X--; if (K(Key.D) || K(Key.Right)) v.X++; var sz = GetViewport().GetVisibleRect().Size; if (!drag && Settings.EdgePan && Director == null) { if (mouse.X < 6) v.X--; if (mouse.X > sz.X - 6) v.X++; if (mouse.Y < 4) v.Y++; if (mouse.Y > sz.Y - 4) v.Y--; } if (v != default) Rig.Goal += Rig.Along(v.Normalized()) * dt * (7 + Rig.Distance * .55f);
+        if (Hud.Menu || World.Finished || Sweeping || Arriving || Hud.Typing || Director == null && !GetWindow().HasFocus()) return; var v = Vector2.Zero; bool K(Key k) => Input.IsPhysicalKeyPressed(k); if (K(Settings.At("left"))) Rig.Turn(-dt * 1.9f); if (K(Settings.At("right"))) Rig.Turn(dt * 1.9f); if (K(Settings.At("builder"))) { FindBuilder(); return; } if (K(Key.W) || K(Key.Up)) v.Y++; if (K(Key.S) || K(Key.Down)) v.Y--; if (K(Key.A) || K(Key.Left)) v.X--; if (K(Key.D) || K(Key.Right)) v.X++; var sz = GetViewport().GetVisibleRect().Size; if (!drag && Settings.EdgePan && Director == null) { if (mouse.X < 6) v.X--; if (mouse.X > sz.X - 6) v.X++; if (mouse.Y < 4) v.Y++; if (mouse.Y > sz.Y - 4) v.Y--; } if (v != default) Rig.Goal += Rig.Along(v.Normalized()) * dt * (7 + Rig.Distance * .55f);
     }
     public override void _Input(InputEvent e)
     {
@@ -138,6 +145,8 @@ public sealed partial class Game : Node3D
         if (e is InputEventMouse m) { var was = mouse; mouse = m.Position; if (drag && World != null) { Rig.Goal += Rig.Ground(was) - Rig.Ground(mouse); } } if (e is InputEventMouseButton b0 && b0.ButtonIndex == MouseButton.Left) left = b0.Pressed; if (e is InputEventMouse) { (World != null ? (Ui)Hud : Menu).Pointer(mouse, left); }
         if (World == null) { if (e is InputEventKey { Pressed: true, Echo: false } mk && Menu.Catch(mk.PhysicalKeycode)) GetViewport().SetInputAsHandled(); return; } if (Hud.Typing) { if (e is InputEventKey { Pressed: true } ck) { if (ck.Keycode == Key.Escape) Hud.CloseChat(false); else if (ck.Keycode is Key.Enter or Key.KpEnter) Hud.CloseChat(true); else return; GetViewport().SetInputAsHandled(); return; } if (e is InputEventKey) return; }
         if (e is InputEventKey { Pressed: true, Echo: false } rk && Hud.Catch(rk.PhysicalKeycode)) { GetViewport().SetInputAsHandled(); return; }
+        if (Arriving) { if (e is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false }) { Dismiss(); GetViewport().SetInputAsHandled(); } return; }
+        if (World.Finished && EndReady && Alone && !Hud.Menu && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.R }) { GetViewport().SetInputAsHandled(); Again(); return; }
         if (Sweeping) { if (e is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false }) { EndSweep(); GetViewport().SetInputAsHandled(); } return; } bool over = Hud.Over(mouse); if (boxing && e is InputEventMouse) Box = (mouse - press).Length() > 10 ? new Rect2(press, mouse - press).Abs() : null;
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) { if (Battle.Building && from != null) { Point(); Commit(); } if (boxing) { boxing = false; if (Box is { } r) Gather(t => r.HasPoint(Rig.UnprojectPosition(new Vector3(t.Center.X, .5f, -t.Center.Y)))); Box = null; } }
         if (e is InputEventMouseButton b)
@@ -152,12 +161,12 @@ public sealed partial class Game : Node3D
         }
         if (e is InputEventKey { Pressed: true } k)
         {
-            if (k.Keycode == Key.Escape) { if (Hud.Menu) Hud.StepBack(); else if (Battle.Building || Moving) Battle.Building = Moving = false; else if (Battle.Selected >= 0 || Battle.SelectedFoe >= 0) { Battle.Selected = Battle.SelectedFoe = -1; Battle.Group.Clear(); } else { Hud.Menu = true; Sound.Play("open", default, .4f, true); } return; } if (Hud.Menu || World.Finished || k.Echo && k.PhysicalKeycode != Settings.At("undo")) return;
+            if (Hud.Choosing && k.Keycode is >= Key.Key1 and <= Key.Key3) { Hud.Take((int)(k.Keycode - Key.Key1)); return; } if (k.Keycode == Key.Escape) { if (Hud.Menu) Hud.StepBack(); else if (Hud.Choosing) Hud.Tuck(); else if (Battle.Building || Moving) Battle.Building = Moving = false; else if (Battle.Selected >= 0 || Battle.SelectedFoe >= 0) { Battle.Selected = Battle.SelectedFoe = -1; Battle.Group.Clear(); } else { Hud.Menu = true; Sound.Play("open", default, .4f, true); } return; } if (Hud.Menu || World.Finished || k.Echo && k.PhysicalKeycode != Settings.At("undo")) return;
             if (k.Keycode >= Key.Key1 && k.Keycode <= Key.Key7) { int n = (int)(k.Keycode - Key.Key1), i = 0; for (int d = 0; d < World.Config.Catalog.Length; d++) if (World.RosterVisible(d) && i++ == n) { if (World.DesignAvailable(d) && World.RequirementsMet(d)) Arm(d); else { Hud.Say("Build one of each other tower in this order first.", Ui.Bad); Sound.Play("builder_no", default, .4f, true); Sound.Play("deny", default, .6f, true); } } }
             if (k.Keycode is Key.Enter or Key.KpEnter) { if (Alone) Launch(); else Hud.OpenChat(); return; } string act = null; foreach (var q in Settings.Keys) if (q.At == k.PhysicalKeycode) act = q.Id;
             switch (act)
             {
-                case "launch": Launch(); break; case "upgrade": Upgrade(); break; case "undo": Undo(); break; case "roads": Battle.Roads = !Battle.Roads; break; case "advice": ToggleAdvice(); break; case "sell": Sell(); break; case "aim": CycleAim(k.ShiftPressed ? -1 : 1); break; case "clear": Cancel(); break; case "mirror": ToggleMirror(); break; case "damage": Hud.ToggleReport(); GetViewport().SetInputAsHandled(); break; case "mark": MarkAt(Hud.MapAt(mouse) ?? Rig.Ground(mouse)); break; case "pause": TogglePause(); break; case "hud": Hud.Veiled = !Hud.Veiled; break; case "builder": FindBuilder(); break; case "north": Rig.FaceNorth(); break;
+                case "launch": Launch(); break; case "upgrade": Upgrade(k.ShiftPressed ? 2 : 1); break; case "undo": Undo(); break; case "roads": Battle.Roads = !Battle.Roads; break; case "advice": ToggleAdvice(); break; case "sell": Sell(); break; case "aim": CycleAim(k.ShiftPressed ? -1 : 1); break; case "clear": Cancel(); break; case "mirror": ToggleMirror(); break; case "damage": Hud.ToggleReport(); GetViewport().SetInputAsHandled(); break; case "mark": MarkAt(Hud.MapAt(mouse) ?? Rig.Ground(mouse)); break; case "pause": TogglePause(); break; case "hud": Hud.Veiled = !Hud.Veiled; break; case "builder": FindBuilder(); break; case "north": Rig.FaceNorth(); break;
                 case "whole": Rig.FaceNorth(); Rig.Goal = new(32, 30); Rig.ZoomGoal = 1; break; case "slower": SetSpeed(Math.Max(0, Session.SpeedIndex - 1)); break; case "faster": SetSpeed(Math.Min(MatchSpeeds.Count - 1, Session.SpeedIndex + 1)); break; case null when k.PhysicalKeycode == Key.M: Moving = true; Battle.Building = false; break; case null when k.PhysicalKeycode == Key.R: Rig.ZoomGoal = .3f; break;
             }
         }

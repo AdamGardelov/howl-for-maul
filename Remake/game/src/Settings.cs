@@ -12,7 +12,7 @@ public static class Settings
     /// <summary>One thing a key can do. The player may move it to any other key.</summary>
     public sealed class Bind { public string Id, What; public Key At, Usual; public Bind(string id, Key at, string what) { Id = id; At = Usual = at; What = what; } }
     public static readonly Bind[] Keys = {
-        new("launch", Key.L, "Launch the next wave"), new("undo", Key.Z, "Undo the latest tower or plan"), new("upgrade", Key.U, "Upgrade what is selected"), new("sell", Key.X, "Sell what is selected"), new("aim", Key.F, "Change what a tower shoots first"), new("clear", Key.C, "Clear the building plan"), new("mirror", Key.B, "Build on both sides"),
+        new("launch", Key.L, "Launch the next wave"), new("undo", Key.Z, "Undo the latest tower or plan"), new("upgrade", Key.U, "Upgrade what is selected"), new("sell", Key.X, "Sell what is selected"), new("aim", Key.F, "Change what a tower shoots first"), new("clear", Key.C, "Clear the building plan"), new("mirror", Key.B, "Build on both sides (playing alone)"),
         new("roads", Key.T, "Show the creeps' road"), new("advice", Key.V, "Advice on or off"), new("damage", Key.Tab, "Show damage by tower"), new("mark", Key.G, "Mark this spot for everyone"), new("pause", Key.P, "Pause"), new("slower", Key.Minus, "Slower"), new("faster", Key.Equal, "Faster"),
         new("builder", Key.Space, "Go to the builder, hold to follow"), new("left", Key.Q, "Turn the camera left"), new("right", Key.E, "Turn the camera right"), new("north", Key.Backspace, "Face north again"), new("whole", Key.End, "See the whole map"), new("hud", Key.H, "Hide the HUD") };
     public static Key At(string id) { foreach (var k in Keys) if (k.Id == id) return k.At; return Key.None; }
@@ -35,9 +35,10 @@ public static class Settings
     public static void ApplyVSync() { if (!Quiet) DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled); }
     public static void ApplyQuality(Node at)
     {
-        var v = at.GetViewport(); v.Msaa3D = Quality == 0 ? Viewport.Msaa.Disabled : Quality == 1 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Msaa4X; v.Scaling3DScale = Quality == 0 ? .8f : 1; RenderingServer.DirectionalShadowAtlasSetSize(Quality == 0 ? 2048 : 4096, true); Lighting.Tune(Quality);
+        Eased = 0; var v = at.GetViewport(); v.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear; v.Msaa3D = Quality == 0 ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X; v.ScreenSpaceAA = Quality == 2 ? Viewport.ScreenSpaceAAEnum.Smaa : Viewport.ScreenSpaceAAEnum.Fxaa; v.Scaling3DScale = Quality == 0 ? .8f : 1; RenderingServer.DirectionalShadowAtlasSetSize(Quality == 0 ? 2048 : 4096, true); Lighting.Tune(Quality);
     }
-    /// <summary>How far detail is eased for a heavy fight: 0 not at all, 1 softer edges, 2 a slightly smaller picture as well.</summary>
-    public static int Eased; public static void Ease(Node at, int level) { Eased = level; ApplyQuality(at); if (level == 0 || Quality == 0) return; var v = at.GetViewport(); v.Msaa3D = Viewport.Msaa.Msaa2X; if (level > 1) v.Scaling3DScale = .85f; }
+    /// <summary>How far the 3D picture is eased for a heavy fight, in small steps. The HUD always stays sharp.</summary>
+    public static int Eased; public const int MostEased = 4; static readonly float[] eases = { 1, .92f, .85f, .78f, .72f };
+    public static void Ease(Node at, int level) { Eased = Math.Clamp(level, 0, MostEased); if (Quality == 0) return; var v = at.GetViewport(); v.Scaling3DMode = Eased == 0 ? Viewport.Scaling3DModeEnum.Bilinear : Viewport.Scaling3DModeEnum.Fsr; v.FsrSharpness = .35f; v.Scaling3DScale = eases[Eased]; }
     public static void ToggleWindow() { Window = Window == 0 ? 2 : 0; ApplyWindow(); Save(); }
 }

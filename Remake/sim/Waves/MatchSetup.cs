@@ -57,6 +57,8 @@ namespace FrostMaze.Simulation
         public int Faction;
         public int Gold, Wood, SelectedDesign, OrderedDesign;
         public int UnlockedFactions;
+        /// <summary>Boons held, one bit each; those still to choose from, three by three; and coins since the war chest last paid.</summary>
+        public int Boons,Tithe;public readonly System.Collections.Generic.List<int> Offers=new System.Collections.Generic.List<int>();
         public V2 Position,Destination,BuildOrder;
         public bool HasBuildOrder;
         public int Waited;
