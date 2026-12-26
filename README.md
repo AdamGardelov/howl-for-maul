@@ -57,4 +57,4 @@ The other folders hold the earlier Unity version, released up to Playtest 4. See
 
 ## Credits
 
-Music: "Snowfall" and "Signal to Noise" by [Scott Buckley](https://www.scottbuckley.com.au), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fonts and other notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Everything else is original. Not affiliated with Blizzard Entertainment.
+Music: "Snowfall", "Signal to Noise", "Into The Wilds", "Shadows and Dust", "The Great Sea", "Incantation", "Legionnaire" and "Juggernaut" by [Scott Buckley](https://www.scottbuckley.com.au), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fonts and other notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Everything else is original. Not affiliated with Blizzard Entertainment.

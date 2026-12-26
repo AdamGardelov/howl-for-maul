@@ -84,6 +84,7 @@ New here? "Learn to build" teaches the maze in one relaxed match.
 - Each tower button glows in the colour of its job and carries its symbol: ember splash, blue anti-air, frost slows, violet chains, earth wall, gold champion. Green, ochre, plum, blood red and navy hit one creep at a time, light to heavy.
 - The scout (V, or Options) says what your defence lacks before each wave, how many of which tower would fix it and on which road. Click a tip to pick that tower and go there. Its judgement is fitted to simulated matches: `--advice iron|winter|sun|salt|gloam|keep` in checks.
 - "Ease detail in big fights" in Options lowers edge smoothing, then resolution, when a fight runs slowly.
+- Where the roads through the left and right half of a map are equally long (within 1%), creeps from one entrance take turns. If one is shorter, they all take it.
 - Bogwives can mend a creep by one full life at most, and creeps wedged together in a gap squeeze past each other.
 - The pause menu states the special rule of the map with its exact numbers.
 - Prices, creep health and difficulty are retuned per element.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FrostMaze.Simulation;
 using Godot;
 namespace Howl;
@@ -182,7 +183,7 @@ builderWork[i] = Math.Max(0, builderWork[i] - dt); var b = B(Realm.Skin("builder
     {
         hopeful.Clear(); if (Building) { if (Line.Count > 0) { for (int i = 0; i < Line.Count; i++) if (LineOk[i]) hopeful.Add(Line[i]); } else if (BuildOk) hopeful.Add(new V2(Cursor.X, Cursor.Y)); for (int i = 0; i < Twins.Count; i++) if (TwinOk[i]) hopeful.Add(Twins[i]); }
         if (!Building && !Roads) { Plan.Tick(Array.Empty<V2>()); return; } Plan.Tick(hopeful); var lanes = Plan.Next ?? Plan.Now; if (lanes == null) return;
-        foreach (var l in lanes)
+        foreach (var l in lanes.SelectMany(l => l.Ways))
         {
             float next = Clock * 1.1f % 1f, far = 0; for (int i = 1; i < l.Path.Count; i++)
             {

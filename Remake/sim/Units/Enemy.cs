@@ -10,6 +10,8 @@ namespace FrostMaze.Simulation
         // Share of speed lost to the maze itself, 0 on open road.
         public float MazeDrag;
         public int Id, Checkpoint, BlockerId, Lane;
+        /// <summary>Which half of the map it takes when the roads through both are equally long: -1 left, 1 right, 0 whichever.</summary>
+        public int Lean;
         public V2 Position, Velocity, IntendedDirection;
         // Presentation observes actual melee strikes; these fields do not drive movement or damage.
         public long LastAttackTick=-100;

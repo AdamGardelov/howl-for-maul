@@ -37,6 +37,12 @@ namespace FrostMaze.Simulation
             float seen=v.Trait==Trait.Burrower?World.BurrowUp/(float)(World.BurrowUp+World.BurrowUnder):v.Trait==Trait.Digger?.55f:1;if(seen<1)for(int g=0;g<time.Length;g++)time[g]*=seen;
             gap=v.SpawnInterval*length/Math.Max(.1f,seconds);return time;
         }
+        /// <summary>The same for a road that may part in two: a gun on one side meets every other walker, and they come twice as far apart.</summary>
+        static float[] Dwell(Gun[] guns,LaneReport road,WaveSpec v,float bite,out float gap)
+        {
+            var time=Dwell(guns,road.Path,road.Drag,v,bite,out gap);if(road.Other==null)return time;
+            var second=Dwell(guns,road.Other.Path,road.Other.Drag,v,bite,out float after);for(int g=0;g<time.Length;g++)time[g]=(time[g]+second[g])/2;gap+=after;return time;
+        }
         /// <summary>How much more than its health a creep takes to bring down, for the tricks that cost shots.</summary>
         static float Tough(WaveSpec v)=>v.Trait==Trait.Hermit?1.3f:v.Trait==Trait.Chiller?1.35f:v.Trait==Trait.Bomber?1.15f:v.Trait==Trait.Undying?1+World.RiseShare:v.Trait==Trait.Shatterer?1.25f:v.Trait==Trait.Devourer?1.2f:v.Trait==Trait.Surger?1.1f:1;
         /// <summary>What a tower's gifts add against this creep, on average over the creep's life.</summary>
@@ -56,7 +62,7 @@ namespace FrostMaze.Simulation
         public static Forecast Of(Scenario c,Gun[] guns,LaneReport[] roads,WaveSpec wave,int index,int chiefLane)
         {
             int lanes=roads.Length;var f=new Forecast{Wave=index,Hold=new float[lanes]};var dwell=new float[lanes][];var gaps=new float[lanes];
-            for(int l=0;l<lanes;l++)dwell[l]=wave.Flying?Dwell(guns,Flight(c.Lanes[l]),null,wave,c.SlowShare,out gaps[l]):Dwell(guns,roads[l].Path,roads[l].Drag,wave,c.SlowShare,out gaps[l]);
+            for(int l=0;l<lanes;l++)dwell[l]=wave.Flying?Dwell(guns,Flight(c.Lanes[l]),null,wave,c.SlowShare,out gaps[l]):Dwell(guns,roads[l],wave,c.SlowShare,out gaps[l]);
             float need=wave.Health*wave.Count*Tough(wave);if(wave.Escort!=null&&wave.EscortEvery>0)need+=(wave.Escort.Health-wave.Health)*(wave.Count/wave.EscortEvery)+wave.Health*wave.Count*.12f;if(wave.Brood!=null)need+=wave.Brood.Health*wave.Brood.Count*wave.Count;
             float span=wave.SpawnInterval*(wave.Count-1);
             for(int l=0;l<lanes;l++) {
@@ -70,7 +76,7 @@ namespace FrostMaze.Simulation
                 f.Hold[l]=Math.Min(whole/need,one/wave.Health/Tough(wave))/(wave.Flying||lanes<4?1:Meeting);
             }
             if(wave.Chief!=null&&!wave.Flying||wave.Chief!=null&&roads[chiefLane].Path.Count>1) {
-                f.BossLane=chiefLane;var b=wave.Chief;var t=Dwell(guns,roads[chiefLane].Path,roads[chiefLane].Drag,b,c.SlowShare,out _);float sum=0;
+                f.BossLane=chiefLane;var b=wave.Chief;var t=Dwell(guns,roads[chiefLane],b,c.SlowShare,out _);float sum=0;
                 for(int g=0;g<guns.Length;g++)sum+=Dps(guns[g].Spec,b,c.MixedAirDamage)*t[g];f.Boss=sum/b.Health/Tough(b)/Guard;
             }
             return f;

@@ -45,7 +45,7 @@ public sealed partial class Hud
     void Above(Rect2 r, float a, float t)
     {
         for (int i = 6; i > 0; i--) DrawRect(r.Grow(i * 5), new(0, 0, 0, .06f * a)); DrawRect(r.Grow(3), new(0, 0, 0, a)); if (G.Picture != null) DrawTextureRect(G.Picture, r, false, new(1, 1, 1, a)); var s = G.Seen; Vector2 P(V2 p) => new(r.Position.X + (p.X - s.Position.X) / s.Size.X * r.Size.X, r.End.Y - (p.Y - s.Position.Y) / s.Size.Y * r.Size.Y);
-        if (B.Plan.Now != null) foreach (var lane in B.Plan.Now)
+        if (B.Plan.Now != null) foreach (var lane in B.Plan.Now.SelectMany(l => l.Ways))
         {
             float gap = r.Size.X / s.Size.X * .62f, next = (t * 34) % gap, at = 0; for (int i = 1; i < lane.Path.Count; i++) { var p = P(lane.Path[i - 1]); var q = P(lane.Path[i]); float d = (q - p).Length(); while (at + d >= next && d > .001f) { var m = p.Lerp(q, (next - at) / d); if (r.Grow(-5).HasPoint(m)) { DrawCircle(m, 4.2f, new(0, 0, 0, .55f * a)); DrawCircle(m, 2.8f, new(new Color(1, .84f, .36f).Lerp(new(.80f, .45f, 1f), Math.Min(1, lane.Drag[i] / World.MaximumDrag)), a)); } next += gap; } at += d; }
         }

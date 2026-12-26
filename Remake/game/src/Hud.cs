@@ -47,7 +47,7 @@ public sealed partial class Hud : Ui
     void Roads()
     {
         var now = B.Plan.Now; if (!B.Building && !B.Roads || now == null || Menu) return; var next = B.Plan.Next; var r = new Rect2(W - 222, side, 212, 34 + now.Length * 21); Plate(r, .72f); float x = r.Position.X + 12, y = r.Position.Y + 21; Type("Road", x, y, 14, Dim); Type("Time", r.End.X - 66, y, 14, Dim, null, 2); Type("Slowed", r.End.X - 12, y, 14, Dim, null, 2); y += 21;
-        for (int i = 0; i < now.Length; i++, y += 21) { var a = now[i]; var b = next != null ? next[i] : a; Type(B.Plan.Names[i], x, y, 16, Ivory, null, 0, 88); if (b.Sealed) { Type("Sealed", r.End.X - 12, y, 16, Bad, null, 2); continue; } float d = a.Sealed ? 0 : b.Seconds - a.Seconds; Type($"{b.Seconds:0} s", r.End.X - 66, y, 16, d > .25f ? Good : d < -.25f ? Bad : Ivory, null, 2); Type($"{Math.Max(0, b.Slowdown) * 100:0}%", r.End.X - 12, y, 16, new Color(.80f, .66f, 1f), null, 2); }
+        for (int i = 0; i < now.Length; i++, y += 21) { var a = now[i]; var b = next != null ? next[i] : a; Type(B.Plan.Names[i] + (b.Other != null ? ", splits" : ""), x, y, 16, Ivory, null, 0, 112); if (b.Sealed) { Type("Sealed", r.End.X - 12, y, 16, Bad, null, 2); continue; } float d = a.Sealed ? 0 : b.Seconds - a.Seconds; Type($"{b.Seconds:0} s", r.End.X - 66, y, 16, d > .25f ? Good : d < -.25f ? Bad : Ivory, null, 2); Type($"{Math.Max(0, b.Slowdown) * 100:0}%", r.End.X - 12, y, 16, new Color(.80f, .66f, 1f), null, 2); }
     }
     /// <summary>One plain answer beside the cursor: what this tower or wall would do to the road.</summary>
     void Verdict()

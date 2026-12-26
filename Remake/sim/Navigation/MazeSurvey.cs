@@ -12,6 +12,15 @@ namespace FrostMaze.Simulation
         public bool Sealed;
         public float Slowdown=>Length<=0||Pace<=0?0:1-Length/Pace/Math.Max(.01f,Seconds);
         internal float Pace;
+        /// <summary>The second road, when two are equally good and walkers take turns. Length and Seconds are then the average.</summary>
+        public LaneReport Other;
+        public IEnumerable<LaneReport> Ways{get{yield return this;if(Other!=null)yield return Other;}}
+        /// <summary>Whether the other road ever strays from this one by more than a wall and its gaps.</summary>
+        internal bool Parts(LaneReport other)
+        {
+            for(int i=0;i<other.Path.Count;i+=4){bool near=false;for(int k=0;k<Path.Count&&!near;k++)near=V2.Distance(Path[k],other.Path[i])<2.5f;if(!near)return true;}
+            return false;
+        }
     }
     /// <summary>
     /// Forecasts creep roads through towers that need not exist yet, on its own grid, so a player can
@@ -44,10 +53,14 @@ namespace FrostMaze.Simulation
         public LaneReport[] Measure(float speed=1.9f,float radius=.2f)
         {
             int lanes=Math.Max(1,config.Lanes.Length);var result=new LaneReport[lanes];
-            for(int lane=0;lane<lanes;lane++)result[lane]=Walk(lane,speed,radius);
+            for(int lane=0;lane<lanes;lane++){
+                if(config.Fences.Length>0){result[lane]=Walk(lane,speed,radius,0);continue;}
+                var left=result[lane]=Walk(lane,speed,radius,-1);if(left.Sealed)continue;var right=Walk(lane,speed,radius,1);
+                if(!right.Sealed&&left.Parts(right)){left.Other=right;left.Length=(left.Length+right.Length)/2;left.Seconds=(left.Seconds+right.Seconds)/2;}
+            }
             return result;
         }
-        LaneReport Walk(int lane,float speed,float radius)
+        LaneReport Walk(int lane,float speed,float radius,int lean)
         {
             var report=new LaneReport{Pace=speed};
             var route=config.Lanes.Length==0?config.GroundRoute:config.Lanes[lane].GroundRoute;
@@ -56,7 +69,7 @@ namespace FrostMaze.Simulation
             for(int c=0;c<route.Length;c++) {
                 var goal=route[c];
                 float region=c<route.Length-1&&!grid.Clear(goal,goal,radius)?1.25f+radius:0;
-                var field=navigation.Get(goal,radius,false,region);
+                var field=navigation.Get(goal,radius,false,region,lean);
                 for(int guard=0;guard<6000;guard++) {
                     if(V2.Distance(at,goal)<(region>0?region:config.CheckpointRadius+radius))break;
                     var aim=navigation.Waypoint(field,at,out bool open,out _);

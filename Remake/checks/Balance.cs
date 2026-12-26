@@ -44,14 +44,14 @@ static class Balance
         }
         survey.Arrange(cells);var lanes=Look();
         // seconds an average creep (ground, then air) spends within 3..6.5 units of each cell
-        var walls=cells.Count;var beside=new List<V2>();var road=lanes.SelectMany(l=>l.Path.Where((_,i)=>i%2==0)).ToArray();
+        var walls=cells.Count;var beside=new List<V2>();var road=lanes.SelectMany(l=>l.Ways).SelectMany(l=>l.Path.Where((_,i)=>i%2==0)).ToArray();
         for(int x=1;x<63;x++)for(int y=1;y<63;y++){var q=new V2(x+.5f,y+.5f);if(cells.Contains(new V2(x,y)))continue;float d=road.Min(z=>V2.Distance(z,q));if(d<1.3f||d>3.2f||!w.CanBuild(x,y,out _))continue;beside.Add(new V2(x,y));}
         cells=new List<V2>(cells);int spare=0;
         // the busiest spots first: most road within a middling range
         foreach(var q in beside.OrderByDescending(q=>road.Count(z=>V2.Distance(z,new V2(q.X+.5f,q.Y+.5f))<4.5f)).ThenBy(q=>q.X*64+q.Y)){if(spare>=60)break;survey.Arrange(cells.Append(q));if(Look().Any(l=>l.Sealed))continue;cells.Add(q);spare++;}
         survey.Arrange(cells);lanes=Look();
         var reach=new Dictionary<V2,float[]>();foreach(var q in cells){int L=lanes.Length;var t=new float[16*L];var at=new V2(q.X+.5f,q.Y+.5f);
-            for(int k=0;k<L;k++){var l=lanes[k];for(int i=1;i<l.Path.Count;i++){float d=V2.Distance(at,l.Path[i]),s=V2.Distance(l.Path[i],l.Path[i-1])/1.9f/(1-l.Drag[i]);for(int r=0;r<8;r++)if(d<=3+r*.5f)t[16*k+r]+=s;}}
+            for(int k=0;k<L;k++){foreach(var l in lanes[k].Ways)for(int i=1;i<l.Path.Count;i++){float d=V2.Distance(at,l.Path[i]),s=V2.Distance(l.Path[i],l.Path[i-1])/1.9f/(1-l.Drag[i])/(lanes[k].Other==null?1:2);for(int r=0;r<8;r++)if(d<=3+r*.5f)t[16*k+r]+=s;}}
             for(int k=0;k<L;k++){var lane=c.Lanes[k%c.Lanes.Length];var from=lane.Spawn;foreach(var to in lane.FlightRoute){float len=V2.Distance(from,to);for(float f=0;f<len;f+=.25f){float d=V2.Distance(at,from+(to-from)/len*f);for(int r=0;r<8;r++)if(d<=3+r*.5f)t[16*k+8+r]+=.25f/2.3f;}from=to;}}
             reach[q]=t;}
         return (cells,walls,reach,lanes.Average(l=>l.Slowdown));

@@ -418,6 +418,8 @@ namespace FrostMaze.Simulation
             Enemies.Add(e);
             return e;
         }
+        /// <summary>Walkers from one entrance take turns, left and right, where two roads are equally long. Fenced roads have only one way round.</summary>
+        int Turn(int number)=>Config.Fences.Length>0?0:number%2==0?-1:1;
         float CheckpointRegion(Enemy enemy,V2[] route)
         {
             // Intermediate route hints are areas when a tower covers their exact point.
@@ -439,10 +441,15 @@ namespace FrostMaze.Simulation
             for(int i=0;i<Players.Length;i++){ActivePlayer=i;StepBuilder();}
             ActivePlayer=active;
             for(int lane=0;lane<LaneCount;lane++)
-                if(chiefDue&&lane==ChiefLane(WaveIndex)&&lanePending[lane]<=currentWave.Count/2){if(Spawn(currentWave.Chief,LaneSpawn(lane),lane)!=null){chiefDue=false;Pending--;}}
+                if(chiefDue&&lane==ChiefLane(WaveIndex)&&lanePending[lane]<=currentWave.Count/2){var chief=Spawn(currentWave.Chief,LaneSpawn(lane),lane);if(chief!=null){chief.Lean=Turn(WaveIndex/5);chiefDue=false;Pending--;}}
                 else if(lanePending[lane]>0) {
                     spawnTimers[lane]-=FixedDelta;
-                    if(spawnTimers[lane]<=0&&Spawn(currentWave.Escort!=null&&(currentWave.Count-lanePending[lane])%currentWave.EscortEvery==currentWave.EscortEvery/2?currentWave.Escort:currentWave,LaneSpawn(lane),lane)!=null) {
+                    if(spawnTimers[lane]>0)continue;
+                    // Escorts and the rest take turns each for themselves, so both roads get their share of either.
+                    int turn=currentWave.Count-lanePending[lane],every=currentWave.EscortEvery;bool escort=currentWave.Escort!=null&&turn%every==every/2;if(currentWave.Escort!=null){int led=(turn+every-1-every/2)/every;turn=escort?led:turn-led;}
+                    var e=Spawn(escort?currentWave.Escort:currentWave,LaneSpawn(lane),lane);
+                    if(e!=null) {
+                        e.Lean=Turn(turn);
                         lanePending[lane]--;Pending--;spawnTimers[lane]=currentWave.SpawnInterval;
                     }
                 }
@@ -506,13 +513,13 @@ namespace FrostMaze.Simulation
                 e.BlockerId = 0;
                 if (!e.Spec.Flying)
                 {
-                    var field = Navigation.Get(e.Destination, e.Spec.Radius, false, goalRegion);
+                    var field = Navigation.Get(e.Destination, e.Spec.Radius, false, goalRegion, e.Lean);
                     aim = Navigation.Waypoint(field, e.Position, out bool reachable, out _);
                     if(reachable){drag=DragAt(field,e.Position,crooked);e.Remaining=field.Distance[field.Index(e.Position)]+RoadAfter(route,e.Checkpoint,e.Spec.Radius);}
                     if (!reachable)
                     {
                         e.Blocked = true;
-                        var breach = Navigation.Get(e.Destination, e.Spec.Radius, true, goalRegion);
+                        var breach = Navigation.Get(e.Destination, e.Spec.Radius, true, goalRegion, e.Lean);
                         aim = Navigation.Waypoint(breach, e.Position, out _, out var blocker);
                         if (blocker != null)
                         {

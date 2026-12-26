@@ -113,7 +113,7 @@ public sealed partial class Game : Node3D
     {
         float dt = (float)Math.Min(delta, .1); if (World != null) Steady((float)delta); Post(); bool local = Alone; Session?.Update(local && (Hud.Menu || Sweeping || Director?.Hold == true) ? 0 : (Director != null ? Director.Step : delta) * Slow);
         if (Session != null) { if (Session.Failure.Length > 0) { Error = Session.Failure; if (World != null) Hud.Say(Error, Ui.Bad); Leave(); } else { if (Session.IsConnected && Session.Map.Length > 0) Load(Session.Map); if (Session.World != null && Session.World != World) { Menu.Close(); Adopt(Session.World); } } }
-        if (Director != null) dt = Director.Step; if (World == null) { show ??= new Theatre(stage, Realm, Rig, Fx, Land, Sound); Sound.Distant = .28f; if (!show.Tick(dt)) { show.Battle.QueueFree(); show = null; } Menu.Fly(Rig, dt); Rig.Tick(dt); Life.Tick(dt); Sky.Tick(dt); House.Tick(dt); return; }
+        if (Director != null) dt = Director.Step; if (World == null) { show ??= new Theatre(stage, Realm, Rig, Fx, Land, Sound); Sound.Distant = .28f; Sound.Now = Sound.Scene.Menu; if (!show.Tick(dt)) { show.Battle.QueueFree(); show = null; } Menu.Fly(Rig, dt); Rig.Tick(dt); Life.Tick(dt); Sky.Tick(dt); House.Tick(dt); return; }
         if (!Scripted) { Keys(dt); Point(); } bool still = Session.Paused || local && Hud.Menu; if (!still) { Moments(dt); if (World == null) return; } Rig.Tick(dt); Battle.Tick(dt * Slow, Session.Speed, still); if (!still) { Life.Tick(dt * Slow); Sky.Tick(dt * Slow); House.Tick(dt * Slow); } Events();
     }
     void Events()

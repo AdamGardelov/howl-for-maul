@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${1:?give a version, such as v0.2.0-playtest.6}
-for build in linux windows; do cp package/*.txt "Builds/$build/"; done
+for build in linux windows; do cp package/*.txt ../THIRD-PARTY-NOTICES.md ../Docs/MUSIC-SOURCES.json "Builds/$build/"; done
 cp package/install.sh Builds/linux/
 cp game/icon.png Builds/linux/howl-for-maul.png
 cd Builds

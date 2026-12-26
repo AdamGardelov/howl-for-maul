@@ -6,6 +6,10 @@ namespace FrostMaze.Simulation
     {
         public readonly float[] Distance;
         public readonly int[] Next;
+        /// <summary>What the road is chosen by. The same as Distance, unless the field leans to one half of the map.</summary>
+        public readonly float[] Cost;
+        /// <summary>-1 favours the left half of the map, 1 the right, 0 neither.</summary>
+        public readonly int Lean;
         /// <summary>Radians of tower-made bends on the road just ahead of each sample, fading with distance.</summary>
         public readonly float[] Winding;
         internal readonly int[] Order; internal int Settled;
@@ -15,8 +19,9 @@ namespace FrostMaze.Simulation
         public readonly bool Breach;
         internal Fence Fence;
         internal int Version = -1;
-        public FlowField(int columns, int rows, float step, float radius, V2 goal, bool breach, float goalRegion = 0)
+        public FlowField(int columns, int rows, float step, float radius, V2 goal, bool breach, float goalRegion = 0, int lean = 0)
         {
+            Lean = lean;
             Columns = columns;
             Rows = rows;
             Step = step;
@@ -25,6 +30,7 @@ namespace FrostMaze.Simulation
             Breach = breach;
             GoalRegion = goalRegion;
             Distance = new float[columns * rows];
+            Cost = lean == 0 ? Distance : new float[Distance.Length];
             Next = new int[Distance.Length];
             Winding = new float[Distance.Length];
             Order = new int[Distance.Length];
@@ -42,7 +48,9 @@ namespace FrostMaze.Simulation
     {
         readonly MazeGrid grid;
         public readonly float Step, BreachCost;
-        readonly Dictionary<(float, float, float, bool, float), FlowField> cache = new Dictionary<(float, float, float, bool, float), FlowField>();
+        readonly Dictionary<(float, float, float, bool, float, int), FlowField> cache = new Dictionary<(float, float, float, bool, float, int), FlowField>();
+        /// <summary>Roads through different halves of the map count as equal within this share of the part they do not have in common.</summary>
+        public const float Even = .01f;
         readonly Dictionary<float, FlowTopology> topologies = new Dictionary<float, FlowTopology>();
         readonly MinHeap heap = new MinHeap();
         public long GeometryChecks { get { long checks=0;foreach(var topology in topologies.Values)checks+=topology.GeometryChecks;return checks; } }
@@ -60,12 +68,12 @@ namespace FrostMaze.Simulation
         }
         // Fields are borrowed buffers, refreshed in place after topology edits.
         // Simulation and debug consumers request the current field before using it.
-        public FlowField Get(V2 goal, float radius, bool breach = false, float goalRegion = 0)
+        public FlowField Get(V2 goal, float radius, bool breach = false, float goalRegion = 0, int lean = 0)
         {
-            var key = (goal.X, goal.Y, radius, breach, goalRegion);
+            var key = (goal.X, goal.Y, radius, breach, goalRegion, lean);
             if (!cache.TryGetValue(key, out var field))
             {
-                field = new FlowField((int)Math.Ceiling(grid.Width / Step), (int)Math.Ceiling(grid.Height / Step), Step, radius, goal, breach, goalRegion);
+                field = new FlowField((int)Math.Ceiling(grid.Width / Step), (int)Math.Ceiling(grid.Height / Step), Step, radius, goal, breach, goalRegion, lean);
                 foreach(var fence in grid.Fences)if(fence.Goal.X==goal.X&&fence.Goal.Y==goal.Y)field.Fence=fence;
                 cache.Add(key, field);
             }
@@ -85,7 +93,7 @@ namespace FrostMaze.Simulation
                 topologies.Add(radius,topology);
             }
             topology.Refresh();
-            for(int i=0;i<f.Next.Length;i++){f.Distance[i]=float.PositiveInfinity;f.Next[i]=-1;}
+            for(int i=0;i<f.Next.Length;i++){f.Distance[i]=f.Cost[i]=float.PositiveInfinity;f.Next[i]=-1;}
             heap.Clear();f.Settled=0;
             // Multiple seeds avoid making an otherwise reachable checkpoint depend on one sample.
             float seedRadius=goalRegion>0?goalRegion:Step*1.5f;
@@ -98,7 +106,7 @@ namespace FrostMaze.Simulation
                         ? grid.TerrainClear(f.Point(i),goal,radius) && (breach||grid.Clear(f.Point(i),f.Point(i),radius))
                         : grid.Clear(f.Point(i),goal,radius)))
                 {
-                    f.Distance[i] = V2.Distance(f.Point(i), goal);
+                    f.Distance[i] = f.Cost[i] = V2.Distance(f.Point(i), goal);
                     heap.Push(i, f.Distance[i]);
                 }
             }
@@ -106,7 +114,7 @@ namespace FrostMaze.Simulation
             {
                 var item = heap.Pop();
                 int at = item.Index;
-                if (item.Cost > f.Distance[at])
+                if (item.Cost > f.Cost[at])
                     continue;
                 if(f.Settled<f.Order.Length)f.Order[f.Settled++]=at;
                 int end=at*8+8;
@@ -122,10 +130,12 @@ namespace FrostMaze.Simulation
                     float cost = topology.EdgeLengths[edgeIndex];
                     // Keep sequential additions, matching the original floating-point cost.
                     for(int hit=0;hit<intersections;hit++)cost+=BreachCost;
-                    float candidate = item.Cost + cost;
-                    if (candidate + 0.00001f < f.Distance[n])
+                    // Twice the middle of this step, in columns, says which half of the map it is in.
+                    float candidate = item.Cost + (f.Lean!=0&&(at%f.Columns+n%f.Columns+1-f.Columns)*f.Lean<0?cost*(1+Even):cost);
+                    if (candidate + 0.00001f < f.Cost[n])
                     {
-                        f.Distance[n] = candidate;
+                        f.Distance[n] = f.Distance[at] + cost;
+                        f.Cost[n] = candidate;
                         f.Next[n] = at;
                         heap.Push(n, candidate);
                     }
@@ -167,7 +177,7 @@ namespace FrostMaze.Simulation
                     var p = f.Point(i);
                     float d = V2.Distance(position, p);
                     // Score first: the collision sweep is the expensive half, and only a better cell needs it.
-                    float s = d + f.Distance[i];
+                    float s = d + f.Cost[i];
                     if (s < score && !(f.Fence!=null&&f.Fence.Cuts(position,p)) && (!requireClear || grid.Clear(position, p, f.Radius)))
                     {
                         score = s;

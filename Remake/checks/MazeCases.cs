@@ -61,7 +61,8 @@ namespace FrostMaze.Tests
         public static void MazesPayForThemselves()
         {
             foreach(var (iron,faction) in new[]{(false,1),(true,4)}) {
-                float open=Balance.Holds(iron?"iron":"winter",faction,16,0),maze=Balance.Holds(iron?"iron":"winter",faction,16,3);
+                // One wave alone is a rough measure, so three are averaged.
+                float Mean(int rows)=>(float)Math.Exp(new[]{8,12,16}.AsParallel().Average(w=>Math.Log(Balance.Holds(iron?"iron":"winter",faction,w,rows))));float open=Mean(0),maze=Mean(3);
                 Check(maze>open*1.5f,(iron?"Ironfold":"Rimewatch")+": three rows hold x"+maze.ToString("0.00")+", open road x"+open.ToString("0.00"));
             }
         }

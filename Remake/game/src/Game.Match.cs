@@ -29,7 +29,7 @@ public sealed partial class Game
     {
         if (slowFor > 0 && (slowFor -= dt) <= 0) Slow = 1; if (Sweeping) Glide(dt); Arrive(dt); var w = World; Sound.Danger(Threat()); Siege(dt);
         if (w.WaveActive != fighting) { fighting = w.WaveActive; if (!fighting && w.WaveIndex >= 0) Cleared(); }
-        bool boss = false; foreach (var e in w.Enemies) if (e.Spec.Boss) { boss = true; break; } float left = w.Pending + w.Enemies.Count; Sound.Heat(w.Finished ? 0 : !w.WaveActive ? w.NextWaveSeconds is > 0 and <= 5 ? .25f : 0 : Math.Min(1, .30f + .035f * Math.Min(12, w.Enemies.Count) + (boss ? .45f : 0) + (w.Lives <= 6 ? .25f : 0) - (left < 3 && !boss ? .2f : 0)));
+        bool boss = false; foreach (var e in w.Enemies) if (e.Spec.Boss) { boss = true; break; } Sound.Now = boss && !w.Finished ? Sound.Scene.Boss : Sound.Scene.Map; float left = w.Pending + w.Enemies.Count; Sound.Heat(w.Finished ? 0 : !w.WaveActive ? w.NextWaveSeconds is > 0 and <= 5 ? .25f : 0 : Math.Min(1, .30f + .035f * Math.Min(12, w.Enemies.Count) + (boss ? .45f : 0) + (w.Lives <= 6 ? .25f : 0) - (left < 3 && !boss ? .2f : 0)));
         if (w.CountingDown && w.NextWaveSeconds is > 0 and <= 3 && w.NextWaveSeconds != lastTock) Sound.Play("tock", default, .5f, true); lastTock = w.NextWaveSeconds; if (!w.WaveActive) Sky.AtLeast = -1;
         foreach (var m in Session.Marks) if (m.Serial > lastMark) { lastMark = m.Serial; Battle.Pins.Add(new Battle.Pin { At = new(m.At.X, m.At.Y), Player = m.Player }); Sound.Play("mark", default, .6f, true); }
         // Solo matches are kept between waves, so quitting at any moment costs one wave at most.

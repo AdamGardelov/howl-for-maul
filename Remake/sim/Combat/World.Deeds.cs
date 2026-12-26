@@ -59,7 +59,7 @@ namespace FrostMaze.Simulation
             for(int k=0;k<12&&count>0;k++) {
                 float a=k*.7853982f+from.Id,r=k<8?.45f:.85f;var at=from.Position+new V2((float)Math.Cos(a),(float)Math.Sin(a))*r;
                 if(!Grid.Clear(from.Position,at,from.Spec.Brood.Radius))continue;
-                var y=Spawn(from.Spec.Brood,at,from.Lane);if(y==null)continue;y.Checkpoint=from.Checkpoint;y.Remaining=from.Remaining;count--;
+                var y=Spawn(from.Spec.Brood,at,from.Lane);if(y==null)continue;y.Checkpoint=from.Checkpoint;y.Lean=from.Lean;y.Remaining=from.Remaining;count--;
             }
         }
         /// <summary>What is left once the next stop is reached. On a loop the stops lie across the middle from each other, so there it is measured along the road.</summary>

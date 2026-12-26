@@ -129,6 +129,6 @@ public sealed partial class Menu : Ui
     }
     void Credits()
     {
-        if (Header("Credits", null, "Back")) { page = Page.Title; return; } (string, string)[] c = { ("Art and sound", "Models, textures, effects and sounds were made for this game with Blender and code."), ("Music", "\"Signal to Noise\" and \"Snowfall\" by Scott Buckley, scottbuckley.com.au, used under CC BY 4.0."), ("Lettering", "Cinzel and Alegreya Sans, SIL Open Font License."), ("Tools", "Built with Godot Engine (MIT) and Blender.") }; float y = 290; foreach (var (a, b) in c) { Type(a, X0, y, 25, Bronze.Lightened(.15f), Head); y = Prose(b, X0, y + 38, 820, 25, Ivory) + 44; }
+        if (Header("Credits", null, "Back")) { page = Page.Title; return; } (string, string)[] c = { ("Art and sound", "Models, textures, effects and sounds were made for this game with Blender and code."), ("Music", "\"Into The Wilds\", \"Signal to Noise\", \"Snowfall\", \"Shadows and Dust\", \"The Great Sea\", \"Incantation\", \"Legionnaire\" and \"Juggernaut\" by Scott Buckley – released under CC-BY 4.0. www.scottbuckley.com.au"), ("Lettering", "Cinzel and Alegreya Sans, SIL Open Font License."), ("Tools", "Built with Godot Engine (MIT) and Blender.") }; float y = 290; foreach (var (a, b) in c) { Type(a, X0, y, 25, Bronze.Lightened(.15f), Head); y = Prose(b, X0, y + 38, 820, 25, Ivory) + 44; }
     }
 }
