@@ -22,7 +22,7 @@ A maze-building tower defense in the spirit of the Warcraft III mauls. Build win
 | ![Ironfold](Remake/Shots/ironfold.jpg) **Ironfold.** Four forest roads, eight orders, lumber and champions. | ![Rimewatch](Remake/Shots/rimewatch.jpg) **Rimewatch.** Three frozen roads and tight spaces. |
 | ![Sunscar](Remake/Shots/sunscar.jpg) **Sunscar.** Three canyons into one basin. Towers on the rock ledges reach further. | ![Saltmere](Remake/Shots/saltmere.jpg) **Saltmere.** Two beaches round a bay. On some waves the tide goes out, and the creeps cut straight across. |
 | ![Gloamroot](Remake/Shots/gloamroot.jpg) **Gloamroot.** Two roads round a giant old tree. Towers beside glowing flowers fire faster. | ![Kingsmaw](Remake/Shots/kingsmaw.jpg) **Kingsmaw.** Two drawbridges into a castle. The crocodiles in its moat bite whatever walks past. |
-| ![Choosing a map](Remake/Shots/maps.jpg) Pick a map, an order and a difficulty. | |
+| ![Choosing a map](Remake/Shots/maps.jpg) Pick one of six battlefields. | ![Choosing an order](Remake/Shots/choose-order.jpg) Then one of its orders, each with its own towers. |
 
 ## Building
 
@@ -30,15 +30,23 @@ Drag to place a whole wall, straight or slanted. The arrows show the road creeps
 
 ![Mirror building: a wall planned on both sides of Gloamroot](Remake/Shots/mirror.jpg)
 
+Every tower has three levels, and the third is a choice you make for good:
+
+![A dragon tower's two upgrade paths: Twin Shot or Long Eye](Remake/Shots/paths.jpg)
+
 Each map's host has its own nature. Kingsmaw's plate armour turns light shots away, so upgrade and hit hard. Saltmere's shells take several hits to crack, so bring many quick guns. Slows barely hold on Rimewatch and hold extra well on Sunscar. Each map also has a creature found nowhere else: drummers that hurry the rest along, moles that dig past your guns, shades your towers only see up close.
 
 If you are new, "Learn to build" in the main menu teaches the maze, and the scout tells you what your defence lacks before each wave.
 
 ## Bosses
 
+A boss leads every fifth wave. Beat it and you keep one of three gifts for the rest of the match:
+
+![Three gifts to choose from after a boss](Remake/Shots/gifts.jpg)
+
 | | |
 | --- | --- |
-| ![A storm boss in the rain](Remake/Shots/storm-boss.jpg) | ![A boss fight in a blizzard](Remake/Shots/blizzard-boss.jpg) |
+| ![Mother Skein in a rainstorm](Remake/Shots/storm-boss.jpg) | ![The Pack Mother in a blizzard](Remake/Shots/blizzard-boss.jpg) |
 | ![The final boss on Gloamroot](Remake/Shots/final-boss.jpg) | ![The gate breaking after leaks](Remake/Shots/gate-breaking.jpg) |
 
 ## Play together

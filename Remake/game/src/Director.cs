@@ -35,7 +35,7 @@ public sealed partial class Director : Node
             case "live": G.Scripted = c[1] == "0"; break;
             case "tap": case "rtap": { var at = new Vector2(F(c[1]), F(c[2])); var b = c[0] == "tap" ? MouseButton.Left : MouseButton.Right; Move(at); acts.Enqueue(() => Press(at, b, true)); acts.Enqueue(() => Press(at, b, false)); wait = 6; break; }
             case "pull": { Vector2 a = new(F(c[1]), F(c[2])), z = new(F(c[3]), F(c[4])); Move(a); acts.Enqueue(() => Press(a, MouseButton.Left, true)); for (int i = 1; i <= 12; i++) { var m = a.Lerp(z, i / 12f); acts.Enqueue(() => Move(m)); } if (c.Length < 6) acts.Enqueue(() => Press(z, MouseButton.Left, false)); wait = 22; break; }
-            case "drop": { var z = new Vector2(F(c[1]), F(c[2])); Press(z, MouseButton.Left, false); wait = 4; break; }
+            case "hover": Move(new(F(c[1]), F(c[2]))); wait = 30; break; case "drop": { var z = new Vector2(F(c[1]), F(c[2])); Press(z, MouseButton.Left, false); wait = 4; break; }
             case "hold": Input.ParseInputEvent(new InputEventKey { Keycode = Enum.Parse<Key>(c[1]), PhysicalKeycode = Enum.Parse<Key>(c[1]), Pressed = c[2] == "1" }); wait = 2; break; case "turn": G.Rig.Yaw = G.Rig.YawGoal = Mathf.DegToRad(F(c[1])); wait = 3; break; case "eye": GD.Print($"EYE {G.Rig.Focus} builder {w.BuilderPosition.X:0.0},{w.BuilderPosition.Y:0.0}"); break;
             case "key": { var k = Enum.Parse<Key>(c[1]); Push(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = true }); Push(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = false }); wait = 4; break; }
             case "say": GD.Print($"STATE towers {w?.Grid.Towers.Count} queued {w?.QueuedBuilds} gold {w?.Gold} lives {w?.Lives} wave {w?.WaveIndex} building {G.Battle?.Building} selected {G.Battle?.Selected} group {G.Battle?.Group.Count} menu {G.Hud.Menu}"); break;
@@ -52,10 +52,10 @@ public sealed partial class Director : Node
     readonly Queue<Action> acts = new(); void Move(Vector2 p) => Push(new InputEventMouseMotion { Position = p, GlobalPosition = p }); void Press(Vector2 p, MouseButton b, bool down) => Push(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = b, Pressed = down });
     void Push(InputEvent e) { Pushing = true; GetViewport().PushInput(e); Pushing = false; }
     float fpsSpan; int seqN; Vector2 pend;
-    /// <summary>maze x0 y0 x1 y1 [designs]: serpentine rows with alternating gaps, cycling the player's towers.</summary>
+    /// <summary>maze x0 y0 x1 y1 [designs]: serpentine rows fitted to the lane, with a gap at alternating ends, cycling the player's towers.</summary>
     void Maze(string[] c)
     {
         var w = G.World; float x0 = F(c[1]), y0 = F(c[2]), x1 = F(c[3]), y1 = F(c[4]); int f = w.Players[0].Faction; var roster = Enumerable.Range(0, w.Config.Catalog.Length).Where(d => w.RosterVisible(d)).ToArray(); var pick = c.Length > 5 ? c[5].Split(',').Select(int.Parse).Select(i => roster[i]).ToArray() : roster; int n = 0, row = 0, made = 0; w.Players[0].Gold = 99999; var home = w.BuilderPosition;
-        for (float y = y0; y <= y1; y += 2, row++) for (float x = x0; x <= x1; x += 1) { bool gap = row % 2 == 0 ? x > x1 - 1 : x < x0 + 1; if (gap) continue; int d = pick[n++ % pick.Length]; if (!w.DesignAvailable(d) || !w.RequirementsMet(d)) d = pick[0]; w.Players[0].SelectedDesign = d; w.Players[0].Position = new V2(x + .5f, y - .8f); if (w.Build(x, y, out _)) made++; w.Players[0].Position = home; w.Players[0].Destination = home; } GD.Print("maze built ", made);
+        for (float y = y0; y <= y1; y += 2, row++) { var free = new List<float>(); for (float x = x0; x <= x1; x += 1) if (w.Grid.Buildable(x, y, 1, 1)) free.Add(x); if (free.Count < 3) continue; int open = free.Count > 7 ? 2 : 1; free.RemoveRange(row % 2 == 0 ? free.Count - open : 0, open); foreach (float x in free) { int d = pick[n++ % pick.Length]; if (!w.DesignAvailable(d) || !w.RequirementsMet(d)) d = pick[0]; w.Players[0].SelectedDesign = d; w.Players[0].Position = new V2(x + .5f, y - .8f); if (w.Build(x, y, out _)) made++; w.Players[0].Position = home; w.Players[0].Destination = home; } } GD.Print("maze built ", made);
     }
 }
