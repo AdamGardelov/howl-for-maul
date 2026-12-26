@@ -51,13 +51,32 @@ namespace FrostMaze.Tests
             }
             paid.SelectedDesign=6;Check(paid.BuildWoodCost==1&&paid.BuildCost==750,"Reference champion cost");
             Check(paid.BuildSpec.Damage>300&&paid.BuildSpec.Health==480,"Wood champion lost its increased combat value");
-            Check(!paid.OrderBuild(30,6,out reason)&&reason.Contains("wood"),"Wood gate missing");
+            Check(!paid.OrderBuild(30,6,out reason)&&reason=="Need 1 lumber. Clear wave 14 to earn some.","Wood gate: "+reason);
             paid.Players[0].Wood=1;int gold=paid.Gold;int orders=0;
             for(int y=3;y<20&&orders<2;y++)for(int x=10;x<55&&orders<2;x++)if(paid.OrderBuild(x,y,out reason,orders>0))orders++;
             Check(orders==2&&paid.Wood==1&&paid.Gold==gold,"Queue reserved resources");
             for(int i=0;i<2000&&paid.QueuedBuilds>0;i++)paid.Step();
             Check(paid.Wood==0&&paid.Gold==gold-750&&paid.Grid.Towers.Count==7,"Queued overspend / failed-order charge");
             var champion=paid.Grid.Towers.Last();Check(paid.Sell(champion.CellX,champion.CellY)&&paid.Wood==1,"Sold wood not returned");
+        }
+        /// <summary>Lumber on the remake's own maps: who gets how much and when, what it unlocks, and that gifts and saves know about it.</summary>
+        public static void Lumber()
+        {
+            foreach(var (map,wave) in new[]{("winter",9),("iron",14)})for(int n=1;n<=4;n++) {
+                var w=new World(Balance.Map(map),new MatchOptions{PlayerCount=n});int sum=0;for(int p=0;p<n;p++){int part=w.LumberFor(wave-1,p);Check(part>=1,"a builder without lumber");sum+=part;}
+                Check(sum==4&&w.LumberWave==wave,map+" lumber "+sum+" in wave "+w.LumberWave);
+            }
+            foreach(var map in new[]{"sun","salt","gloam","keep"})Check(new World(Balance.Map(map)).LumberWave==0,"lumber promised on "+map);
+            // Clear the wave that pays, with nothing but the reward in between.
+            var c=Balance.Map("winter");c.Waves=c.Waves.Skip(8).Take(2).ToArray();c.Waves[0].Count=1;c.Waves[0].Escort=null;c.Waves[0].Chief=null;var m=new World(c,new MatchOptions{AutomaticWaves=false});
+            Check(m.LumberWave==1&&!m.ChooseFaction(1,out string why)&&why.Contains("Clear wave 1"),"no hint");m.StartWave();for(int i=0;i<30*300&&m.WaveActive;i++)m.Step();m.Step();
+            Check(m.Wood==4&&m.LumberWave==0,"paid "+m.Wood);int theirs=c.Factions[1].Designs[0];Check(!m.DesignAvailable(theirs),"free towers");
+            Check(m.ChooseFaction(1,out why)&&m.Wood==3&&m.DesignAvailable(theirs)&&why.Contains("joined"),why);
+            m.SelectedDesign=c.Factions[0].Designs[0];Check(m.DesignAvailable(c.Factions[0].Designs[0]),"the first order left");
+            var back=World.Resume(c,m.Save());Check(back.Wood==3&&back.FactionUnlocked(0)&&back.FactionUnlocked(1)&&!back.FactionUnlocked(2)&&StateDigest.Of(back)==StateDigest.Of(m),"orders lost in the save");
+            Check(m.ChooseFaction(0,out why)&&m.ChooseFaction(1,out why)&&m.Wood==3&&!why.Contains("joined"),"going back and forth costs");
+            // A saved match stays filed under the order it began with.
+            using(var s=new Session(_=>c,StateDigest.Scenario)){s.Resume("Rimewatch","A",m.Save(),0);Check(s.Members[0].Faction==0&&s.World.Players[0].Faction==1,"filed under the wrong order");}
         }
     }
 }

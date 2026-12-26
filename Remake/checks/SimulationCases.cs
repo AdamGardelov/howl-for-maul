@@ -52,6 +52,7 @@ namespace FrostMaze.Tests
             new Case("Local edits share geometry and warm route queries allocate nothing",NavigationCases.LocalEditsReuseCollisionWork),
             new Case("Automatic waves wait for first launch and exact intermissions",WaveSummaryCases.AutomaticWaves),
             new Case("Maul gold and wood milestones preserve four-slot budgets",EconomyCases.Milestones),
+            new Case("Lumber is shared, unlocks orders and survives a save",EconomyCases.Lumber),
             new Case("Wood purchases, queued orders, faction switching and restart",EconomyCases.Purchases),
             new Case("Tower spatial queries match full scans through removal and rebuild",SpatialCases.TowerQueriesMatchFullScan),
             new Case("Reference wall seams accept flush towers and exclude enemies",MapCases.WallSeams),

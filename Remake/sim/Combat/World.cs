@@ -45,14 +45,20 @@ namespace FrostMaze.Simulation
         public bool ChooseFaction(int faction,out string reason)
         {
             if(Finished||!Config.FactionWoodUnlocks||faction<0||faction>=Config.Factions.Length){reason="Faction choice unavailable.";return false;}
-            if(!FactionUnlocked(faction)) {
-                if(Config.Economy&&Wood<1){reason="Need 1 wood. Clear wave 9 to earn wood.";return false;}
+            bool fresh=!FactionUnlocked(faction);
+            if(fresh) {
+                if(Config.Economy&&Wood<1){reason=LumberShort(1);return false;}
                 if(Config.Economy)Player.Wood--;
                 Player.UnlockedFactions|=1<<faction;
             }
             Player.Faction=faction;Player.SelectedDesign=Config.Factions[faction].Designs[0];
-            reason="Builder roster: "+FactionName+". Existing towers and queued orders are retained.";return true;
+            reason=fresh?FactionName+" joined you. Their towers are yours to build.":"Building with "+FactionName+".";return true;
         }
+        /// <summary>A player's part of the lumber a wave leaves. The team shares it out, one each, from the first builder on.</summary>
+        public int LumberFor(int wave,int player){int all=Listed(wave).WoodReward;return all/Players.Length+(player<all%Players.Length?1:0);}
+        /// <summary>The next wave, counted from one, that pays the active player lumber; 0 when none will.</summary>
+        public int LumberWave {get{for(int i=Math.Max(0,rewardedWave+1);i<Config.Waves.Length;i++)if(LumberFor(i,ActivePlayer)>0)return i+1;return 0;}}
+        string LumberShort(int need)=>"Need "+need+" lumber."+(LumberWave>0?" Clear wave "+LumberWave+" to earn some.":"");
         public int KillGold(int wave) => Listed(wave).KillGold<0?Config.KillReward:Listed(wave).KillGold;
         public int ClearGold(int wave) => Listed(wave).ClearGold<0?Config.WaveReward:Listed(wave).ClearGold;
         public readonly List<ShotEvent> Shots=new List<ShotEvent>();
@@ -333,7 +339,7 @@ namespace FrostMaze.Simulation
             if(float.IsNaN(x)||float.IsNaN(y)||float.IsInfinity(x)||float.IsInfinity(y)||Math.Abs(x/PlacementStep-Math.Round(x/PlacementStep))>.0001||Math.Abs(y/PlacementStep-Math.Round(y/PlacementStep))>.0001){reason="Align the tower to the placement grid.";return false;}
             if (Finished) { reason = "Match finished. Reset to play again."; return false; }
             if(!RequirementsMet(SelectedDesign)){reason="Build each regular tower in your faction before its champion.";return false;}
-            if(Config.Economy&&Wood<BuildWoodCost){reason="Need "+BuildWoodCost+" wood. Clear wave 14 to earn wood.";return false;}
+            if(Config.Economy&&Wood<BuildWoodCost){reason=LumberShort(BuildWoodCost);return false;}
             var spec = BuildSpec;
             var replaced=Replaceable(x,y);
             if (Config.Economy && Gold + (replaced==null?0:SaleRefund(replaced.Id)) < BuildCost) { reason = NoGold; return false; }

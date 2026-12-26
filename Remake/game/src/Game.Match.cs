@@ -40,22 +40,36 @@ public sealed partial class Game
         }
         Lesson?.Tick(dt);
     }
-    void Store() { if (World == null || !Alone || Lesson != null || World.WaveActive || World.Finished || World.WaveIndex < 0 && World.Grid.Towers.Count == 0) return; try { Saves.Keep(Loaded, World); } catch (Exception e) { GD.PushWarning("Match not saved: " + e.Message); } }
+    void Store() { if (World == null || !Alone || Lesson != null || World.WaveActive || World.Finished || World.WaveIndex < 0 && World.Grid.Towers.Count == 0) return; try { Saves.Keep(Loaded, World, Home); } catch (Exception e) { GD.PushWarning("Match not saved: " + e.Message); } }
     public Wave Tally(int number)
     {
         var r = new Wave { Number = number, At = Hud.Now }; foreach (var t in World.Grid.Towers) if (World.TowerOwner(t.Id) == World.ActivePlayer) { r.Total += t.WaveDealt; if (t.WaveDealt > 0) r.Top.Add((t.Id, t.Design, t.WaveDealt, t.Kills, t.Level)); } r.Top.Sort((a, b) => b.Damage.CompareTo(a.Damage)); return r;
     }
     void Cleared()
     {
-        var w = World; var r = Tally(w.WaveIndex + 1); var s = w.LastWaveSummary; if (s != null) { r.Slain = s.Killed; r.Leaked = s.Leaked; } r.Gold = s != null ? s.GoldForPlayer(Math.Max(0, w.ActivePlayer)) : w.ClearGold(w.WaveIndex); Last = r; int f = w.Players[Math.Max(0, w.ActivePlayer)].Faction; Scar(); if (Lesson == null && !w.Defeated) NewBest = Records.Note(Loaded, f, (int)w.Difficulty, w.WaveIndex + 1, w.Lives, w.Won); if (w.Finished) return; Sound.Play("clear", default, .6f, true); Hud.Report(r); Store(); if (Settings.Fresh && w.WaveIndex >= 2) { Settings.Fresh = false; Settings.Save(); }
+        var w = World; var r = Tally(w.WaveIndex + 1); var s = w.LastWaveSummary; if (s != null) { r.Slain = s.Killed; r.Leaked = s.Leaked; } r.Gold = s != null ? s.GoldForPlayer(Math.Max(0, w.ActivePlayer)) : w.ClearGold(w.WaveIndex); Last = r; int f = Home; Scar(); if (Lesson == null && !w.Defeated) NewBest = Records.Note(Loaded, f, (int)w.Difficulty, w.WaveIndex + 1, w.Lives, w.Won); if (w.Finished) return; Sound.Play("clear", default, .6f, true); Hud.Report(r); if (w.LumberFor(w.WaveIndex, Math.Max(0, w.ActivePlayer)) is > 0 and var logs) Hud.Announce($"{logs} lumber earned", w.Config.FactionWoodUnlocks ? $"Another order can join you. Press {Settings.Label("order")} to choose." : logs == 1 ? "Enough to raise one champion." : $"Enough to raise {logs} champions.", 6, false); Store(); if (Settings.Fresh && w.WaveIndex >= 2) { Settings.Fresh = false; Settings.Save(); }
     }
     void Finish()
     {
         var w = World; Battle.Building = false; Beaten = w.Won ? w.WaveIndex + 1 : w.WaveIndex; Remember(); if (w.Won) LastBlow(); Medal = w.Won ? Records.Medal(new Records.Best { Won = true, Lives = w.Lives }, w.Config.StartingLives) : 0; if (Alone && Lesson == null) Saves.Drop(); if (finale == default) finale = new(w.Config.Lanes[0].GroundRoute[^1].X, w.Config.Lanes[0].GroundRoute[^1].Y); endAt = endLong = w.Won ? 10.6f : 5f; gateAt = new(House.Gate.X, -House.Gate.Z + 1.2f); if (w.Won) healAt = 6f; else { finale = gateAt; Sound.Play("gatefall", default, 1, true); House.Set(4); House.Crumble(2.2f); } Sky.AtLeast = -1; if (w.Won) Sky.Force = 1; Sound.Play(w.Won ? "win" : "lose", default, 1, true); if (!w.Won) { Rig.Shake(1); Fx.Wavefront(Battle.W(finale), 5, new(1.6f, .35f, .15f, .9f)); } if (Medal > 0) GetTree().CreateTimer(endAt).Timeout += () => Sound.Play("medal", default, .8f, true);
     }
+    /// <summary>The order this player began the match with. Results and saves belong to it, whoever joins later.</summary>
+    public int Home => Session.Members[Math.Max(0, Session.LocalSlot)].Faction;
+    /// <summary>Build with another order. The first time costs a lumber, going back and forth is free.</summary>
+    public void Call(int f)
+    {
+        Hud.CloseOrders(); if (f == World.Players[World.ActivePlayer].Faction) return; bool fresh = !World.FactionUnlocked(f); if (fresh && World.Wood < 1) { Refuse("Not enough lumber."); return; }
+        Battle.Building = false; Issue(new Order { Kind = ActionKind.ChooseFaction, Target = f }); if (fresh) Sound.Play("medal", default, .7f, true);
+    }
+    void Refuse(string why) { Hud.Say(why, Ui.Bad); Sound.Play("builder_no", default, .4f, true); Sound.Play("deny", default, .6f, true); }
+    /// <summary>Pick a tower from the build row, or say what stands in the way.</summary>
+    public void Choose(int d)
+    {
+        if (!World.RequirementsMet(d)) Refuse("Build one of each other tower in this order first."); else if (World.Wood < World.Config.Catalog[d].WoodCost) Refuse(World.LumberWave > 0 ? $"A champion takes lumber. Clear wave {World.LumberWave} to earn some." : "No lumber left. Selling a champion returns its lumber."); else Arm(d);
+    }
     public void Resume()
     {
-        var s = Saves.Peek(); if (s == null) return; Lesson = null; skipSweep = true; Load(s.Map); Begin(q => { q.Resume(s.Map, "Player 1", s.Data); return true; }); if (Session?.World == null) { Error = "The saved match could not be opened."; Saves.Drop(); }
+        var s = Saves.Peek(); if (s == null) return; Lesson = null; skipSweep = true; Load(s.Map); Begin(q => { q.Resume(s.Map, "Player 1", s.Data, s.Order); return true; }); if (Session?.World == null) { Error = "The saved match could not be opened."; Saves.Drop(); }
     }
     public void KeepFighting() { ended = false; FindBuilder(); Rig.FaceNorth(); Rig.ZoomGoal = .3f; Sky.Force = -1; finale = default; Issue(new Order { Kind = ActionKind.FightOn }); Hud.Announce("Endless", "The Howl returns, stronger every wave", 3.5f, false); }
     public void ToggleAdvice() { Settings.Advice = !Settings.Advice; Settings.Save(); Hud.Say(Settings.Advice ? "Advice on." : $"Advice off. {Settings.Label("advice")} brings it back."); Sound.Play("open", default, .4f, true); }

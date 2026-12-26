@@ -9,7 +9,7 @@ public sealed partial class Hud
 {
     public double Now => now; (string Title, string Sub, double At, float For, bool Grand)? banner; Game.Wave report; double reportAt = -99; bool pinned; float bossLag; int bossId = -1; LineEdit chat; string saveWas = "";
     public bool Typing => chat is { Visible: true };
-    public void Reset() { banner = null; table = null; dealtFor = 0; endAt = 0; Blaze = 0; took = -1; tucked = false; report = null; pinned = false; bossId = -1; Veiled = false; if (chat != null) chat.Visible = false; }
+    public void Reset() { ordering = false; banner = null; table = null; dealtFor = 0; endAt = 0; Blaze = 0; took = -1; tucked = false; report = null; pinned = false; bossId = -1; Veiled = false; if (chat != null) chat.Visible = false; }
     public void Announce(string title, string sub, float seconds, bool grand) => banner = (title, sub, now, seconds, grand);
     float hurt; public void Hurt(float power) => hurt = Math.Min(1.4f, hurt + .55f * power);
     /// <summary>A red breath along the bottom edge, where the gate is, when something gets through.</summary>

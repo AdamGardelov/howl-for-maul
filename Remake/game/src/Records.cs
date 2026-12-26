@@ -29,9 +29,9 @@ public static class Saves
         if (read) return cached; read = true; cached = null; var c = new ConfigFile(); if (c.Load(Path) != Error.Ok) return null; var s = new Slot { Map = c.GetValue("match", "map", "").AsString(), Order = c.GetValue("match", "order", 0).AsInt32(), Level = c.GetValue("match", "level", 0).AsInt32(), Wave = c.GetValue("match", "wave", 0).AsInt32(), Lives = c.GetValue("match", "lives", 0).AsInt32(), Data = c.GetValue("match", "data", Array.Empty<byte>()).AsByteArray() };
         if (!Realm.Known(s.Map) || s.Data.Length == 0 || c.GetValue("match", "rules", "").AsString() != Mark(s.Map)) return null; return cached = s;
     }
-    static string rules, rulesOf; public static void Keep(string map, World w)
+    static string rules, rulesOf; public static void Keep(string map, World w, int order)
     {
-        if (rulesOf != map) { rules = Mark(map); rulesOf = map; } var s = new Slot { Map = map, Order = w.Players[0].Faction, Level = (int)w.Difficulty, Wave = w.WaveIndex + 1, Lives = w.Lives, Data = w.Save() }; var c = new ConfigFile(); c.SetValue("match", "map", s.Map); c.SetValue("match", "order", s.Order); c.SetValue("match", "level", s.Level); c.SetValue("match", "wave", s.Wave); c.SetValue("match", "lives", s.Lives); c.SetValue("match", "rules", rules); c.SetValue("match", "data", s.Data); c.Save(Path); cached = s; read = true;
+        if (rulesOf != map) { rules = Mark(map); rulesOf = map; } var s = new Slot { Map = map, Order = order, Level = (int)w.Difficulty, Wave = w.WaveIndex + 1, Lives = w.Lives, Data = w.Save() }; var c = new ConfigFile(); c.SetValue("match", "map", s.Map); c.SetValue("match", "order", s.Order); c.SetValue("match", "level", s.Level); c.SetValue("match", "wave", s.Wave); c.SetValue("match", "lives", s.Lives); c.SetValue("match", "rules", rules); c.SetValue("match", "data", s.Data); c.Save(Path); cached = s; read = true;
     }
     public static void Drop() { cached = null; read = true; if (FileAccess.FileExists(Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Path)); }
 }

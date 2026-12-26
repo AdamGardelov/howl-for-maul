@@ -32,7 +32,7 @@ public sealed partial class Game
     /// <summary>Lives each wave has cost so far; -1 for waves before this sitting.</summary>
     public readonly List<int> Scars = new(); public Records.Best Old; public string Closeness = "", Standing = ""; public bool Record; public ViewportTexture Picture; public Rect2 Seen; Task<LaneReport[]> bare; SubViewport above; int lostSoFar;
     int Lost => World.Config.StartingLives + World.Restored - World.Lives;
-    void Chronicle() { Scars.Clear(); for (int i = 0; i <= World.WaveIndex; i++) Scars.Add(-1); lostSoFar = Lost; Old = Records.Get(Loaded, World.Players[Math.Max(0, World.ActivePlayer)].Faction, (int)World.Difficulty); Closeness = Standing = ""; Record = false; Picture = null; above?.QueueFree(); above = null; bare = null; arriveT = -1; }
+    void Chronicle() { Scars.Clear(); for (int i = 0; i <= World.WaveIndex; i++) Scars.Add(-1); lostSoFar = Lost; Old = Records.Get(Loaded, Home, (int)World.Difficulty); Closeness = Standing = ""; Record = false; Picture = null; above?.QueueFree(); above = null; bare = null; arriveT = -1; }
     public void Scar() { int now = Lost; while (Scars.Count <= World.WaveIndex) Scars.Add(0); if (World.WaveIndex >= 0) Scars[World.WaveIndex] = Math.Max(0, now - lostSoFar); lostSoFar = now; }
     /// <summary>Seconds a walker needs from arch to gate, on average over the roads, with the maze and without it.</summary>
     public (float With, float Without) Roads { get { static float Mean(LaneReport[] r) => r == null || r.Length == 0 ? 0 : r.Where(l => !l.Sealed).Select(l => l.Seconds).DefaultIfEmpty(0).Average(); return (Mean(Battle.Plan.Now), bare is { IsCompletedSuccessfully: true } ? Mean(bare.Result) : 0); } }

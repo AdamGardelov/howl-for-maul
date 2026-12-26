@@ -41,7 +41,7 @@ namespace FrostMaze.Simulation
         bool Fits(PlayerState p,BoonKind b)
         {
             if(Has(p,b)||p.Offers.Contains((int)b))return false;
-            bool Any(Predicate<TowerSpec> want){foreach(int d in Config.Factions[p.Faction].Designs){var s=Config.Catalog[d].Spec;if(s.Damage>0&&want(s))return true;}return false;}
+            bool Any(Predicate<TowerSpec> want){for(int f=0;f<Config.Factions.Length;f++)if((p.UnlockedFactions&1<<f)!=0)foreach(int d in Config.Factions[f].Designs){var s=Config.Catalog[d].Spec;if(s.Damage>0&&want(s))return true;}return false;}
             switch(b) {
                 case BoonKind.SpreadingCold:return Any(s=>s.SlowFraction>0);
                 case BoonKind.DeepFrost:return Config.SlowShare>.5f&&Any(s=>s.SlowFraction>0);

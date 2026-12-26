@@ -19,6 +19,8 @@ static class Balance
     /// <summary>Rough search while tuning: one shopping habit, a narrower range.</summary>
     /// <summary>Always take this boon when it is dealt, or this path; -1 and 0 leave it to the bot.</summary>
     public static int Boons=-1,Paths;
+    /// <summary>Orders the bot fights with where lumber can bring more; everyone it can get unless told otherwise.</summary>
+    static readonly int Allies=int.TryParse(Environment.GetEnvironmentVariable("ALLIES"),out int allies)?allies:4;
     public static bool Quick;public static RemakeRules.Tuning Trial;
     static int Orders(string map)=>map=="iron"?8:4;
     public static Scenario Map(bool iron)=>Map(iron?"iron":"winter");
@@ -67,7 +69,10 @@ static class Balance
     /// <summary>One shopping trip before wave `next`: maze first when firepower suffices, otherwise the best value weapon, swap or upgrade.</summary>
     static void Shop(World w,int next,string map,Skill skill,(List<V2> cells,int walls,Dictionary<V2,float[]> reach,float slow) plan,int[] roster,Random rng)
     {
-        var c=w.Config;int filler=roster.OrderBy(d=>c.Catalog[d].Cost).First();float purse(){return w.Gold;}
+        var c=w.Config;
+        // Lumber brings further orders in, up to as many as ALLIES says; then every tower on this side is on offer.
+        if(c.FactionWoodUnlocks){for(int k=1;k<Allies&&w.Wood>0;k++)w.ChooseFaction((w.Players[w.ActivePlayer].Faction+1)%c.Factions.Length,out _);roster=Enumerable.Range(0,c.Factions.Length).Where(w.FactionUnlocked).SelectMany(q=>c.Factions[q].Designs).ToArray();}
+        int filler=roster.OrderBy(d=>c.Catalog[d].Cost).First();float purse(){return w.Gold;}
         bool Put(V2 at,int d){w.Players[w.ActivePlayer].Position=new V2(at.X+.5f,at.Y+.5f);w.SelectedDesign=d;bool ok=w.Build(at.X,at.Y,out string why);if(!ok&&Environment.GetEnvironmentVariable("WHY")!=null)Console.WriteLine($"{at.X},{at.Y} d{d} gold {w.Gold}: {why}");return ok;}
 while(w.Offer(w.ActivePlayer) is int[] hand) {
             // An average player: any of the three will do, except those only a maze built around them can use.

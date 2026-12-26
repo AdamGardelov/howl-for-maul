@@ -33,7 +33,7 @@ public sealed partial class Game : Node3D
     public void Solo(string map) { Lesson = null; Begin(s => { s.Solo(map, "Player 1"); return true; }); }
     /// <summary>Straight into a solo match, used by "Play again" and the capture script.</summary>
     public void Quick(string map, int faction, int difficulty) { Load(map); Solo(map); Session.Send(new Packet { Kind = Kind.Faction, A = faction }); Session.Send(new Packet { Kind = Kind.Ready }); Session.Send(new Packet { Kind = Kind.Difficulty, A = difficulty }); }
-    public void Again() { if (Session.Members.Count == 1) { int f = World.Players[0].Faction, d = (int)World.Difficulty; World = null; skipSweep = true; Quick(Loaded, f, d); } else Leave(); }
+    public void Again() { if (Session.Members.Count == 1) { int f = Home, d = (int)World.Difficulty; World = null; skipSweep = true; Quick(Loaded, f, d); } else Leave(); }
     public void Leave() { Store(); Lesson = null; Sky.AtLeast = Sky.Force = -1; Sky.Dread = 0; House.Calm(); Sound.Heat(0); Hud.Reset(); Session?.Dispose(); Session = null; World = null; Battle?.QueueFree(); Battle = null; Hud.Menu = false; Menu.Open(); }
     readonly Queue<Order> outbox = new();
     /// <summary>Orders leave at a pace the host accepts, so a forty-tower wall never trips its flood guard.</summary>
@@ -49,12 +49,17 @@ public sealed partial class Game : Node3D
     }
     public void Sell() { if (Battle.Group.Count > 1) { foreach (var g in World.Grid.Towers) if (Battle.Group.Contains(g.Id)) Issue(new Order { Kind = ActionKind.Sell, X = g.CellX + .1f, Y = g.CellY + .1f }); return; } var t = World.Grid.Find(Battle.Selected); if (t != null) Issue(new Order { Kind = ActionKind.Sell, X = t.CellX + .1f, Y = t.CellY + .1f }); }
     public void Cancel() => Issue(new Order { Kind = ActionKind.Cancel });
-    public void Arm(int design) { Battle.Design = design; Battle.Building = true; Battle.Selected = Battle.SelectedFoe = -1; Battle.Group.Clear(); Moving = false; from = null; Battle.Line.Clear(); Battle.LineOk.Clear(); Battle.Twins.Clear(); Battle.TwinOk.Clear(); }
+    public void Arm(int design)
+    {
+        // The scout may point at a tower of another order that already joined: going over to it is free.
+        if (!World.RosterVisible(design)) for (int f = 0; f < World.Config.Factions.Length; f++) if (Array.IndexOf(World.Config.Factions[f].Designs, design) >= 0) Issue(new Order { Kind = ActionKind.ChooseFaction, Target = f });
+        Hud.CloseOrders(); Battle.Design = design; Battle.Building = true; Battle.Selected = Battle.SelectedFoe = -1; Battle.Group.Clear(); Moving = false; from = null; Battle.Line.Clear(); Battle.LineOk.Clear(); Battle.Twins.Clear(); Battle.TwinOk.Clear();
+    }
     public Vector2 ToScreen(Vector2 ui) => ui;
     /// <summary>Would this tower be accepted as part of a plan? Too little gold is fine: the builder waits for it.</summary>
     bool Valid(float x, float y, out string why)
     {
-        int was = World.SelectedDesign; World.SelectedDesign = Battle.Design; bool ok = World.CanBuild(x, y, out why) || why == "Not enough gold."; World.SelectedDesign = was; if (!ok) return false;
+        int was = World.SelectedDesign; World.SelectedDesign = Battle.Design; bool ok = World.CanBuild(x, y, out why) || why == "Not enough gold."; World.SelectedDesign = was; if (!ok) return false; int logs = World.Config.Catalog[Battle.Design].WoodCost; if (logs > 0) { foreach (var o in World.Orders(World.Players[World.ActivePlayer])) logs += World.Config.Catalog[o.Design].WoodCost; if (logs > World.Wood) { why = "Not enough lumber."; return false; } }
         foreach (var o in World.Orders(World.Players[World.ActivePlayer])) if (Math.Abs(o.X - x) < 1 && Math.Abs(o.Y - y) < 1) { why = "A tower is already planned here."; return false; } return true;
     }
     void Place(V2 c) => Issue(new Order { Kind = ActionKind.Build, Design = Battle.Design, X = c.X, Y = c.Y, Append = true });
@@ -161,12 +166,12 @@ public sealed partial class Game : Node3D
         }
         if (e is InputEventKey { Pressed: true } k)
         {
-            if (Hud.Choosing && k.Keycode is >= Key.Key1 and <= Key.Key3) { Hud.Take((int)(k.Keycode - Key.Key1)); return; } if (k.Keycode == Key.Escape) { if (Hud.Menu) Hud.StepBack(); else if (Hud.Choosing) Hud.Tuck(); else if (Battle.Building || Moving) Battle.Building = Moving = false; else if (Battle.Selected >= 0 || Battle.SelectedFoe >= 0) { Battle.Selected = Battle.SelectedFoe = -1; Battle.Group.Clear(); } else { Hud.Menu = true; Sound.Play("open", default, .4f, true); } return; } if (Hud.Menu || World.Finished || k.Echo && k.PhysicalKeycode != Settings.At("undo")) return;
-            if (k.Keycode >= Key.Key1 && k.Keycode <= Key.Key7) { int n = (int)(k.Keycode - Key.Key1), i = 0; for (int d = 0; d < World.Config.Catalog.Length; d++) if (World.RosterVisible(d) && i++ == n) { if (World.DesignAvailable(d) && World.RequirementsMet(d)) Arm(d); else { Hud.Say("Build one of each other tower in this order first.", Ui.Bad); Sound.Play("builder_no", default, .4f, true); Sound.Play("deny", default, .6f, true); } } }
+            if (Hud.Choosing && k.Keycode is >= Key.Key1 and <= Key.Key3) { Hud.Take((int)(k.Keycode - Key.Key1)); return; } if (Hud.Ordering && !k.Echo && k.Keycode >= Key.Key1 && k.Keycode < Key.Key1 + World.Config.Factions.Length) { Call((int)(k.Keycode - Key.Key1)); return; } if (k.Keycode == Key.Escape) { if (Hud.Menu) Hud.StepBack(); else if (Hud.Choosing) Hud.Tuck(); else if (Hud.Ordering) Hud.CloseOrders(); else if (Battle.Building || Moving) Battle.Building = Moving = false; else if (Battle.Selected >= 0 || Battle.SelectedFoe >= 0) { Battle.Selected = Battle.SelectedFoe = -1; Battle.Group.Clear(); } else { Hud.Menu = true; Sound.Play("open", default, .4f, true); } return; } if (Hud.Menu || World.Finished || k.Echo && k.PhysicalKeycode != Settings.At("undo")) return;
+            if (k.Keycode >= Key.Key1 && k.Keycode <= Key.Key7) { int n = (int)(k.Keycode - Key.Key1), i = 0; for (int d = 0; d < World.Config.Catalog.Length; d++) if (World.RosterVisible(d) && i++ == n) { Choose(d); break; } }
             if (k.Keycode is Key.Enter or Key.KpEnter) { if (Alone) Launch(); else Hud.OpenChat(); return; } string act = null; foreach (var q in Settings.Keys) if (q.At == k.PhysicalKeycode) act = q.Id;
             switch (act)
             {
-                case "launch": Launch(); break; case "upgrade": Upgrade(k.ShiftPressed ? 2 : 1); break; case "undo": Undo(); break; case "roads": Battle.Roads = !Battle.Roads; break; case "advice": ToggleAdvice(); break; case "sell": Sell(); break; case "aim": CycleAim(k.ShiftPressed ? -1 : 1); break; case "clear": Cancel(); break; case "mirror": ToggleMirror(); break; case "damage": Hud.ToggleReport(); GetViewport().SetInputAsHandled(); break; case "mark": MarkAt(Hud.MapAt(mouse) ?? Rig.Ground(mouse)); break; case "pause": TogglePause(); break; case "hud": Hud.Veiled = !Hud.Veiled; break; case "builder": FindBuilder(); break; case "north": Rig.FaceNorth(); break;
+                case "launch": Launch(); break; case "upgrade": Upgrade(k.ShiftPressed ? 2 : 1); break; case "undo": Undo(); break; case "roads": Battle.Roads = !Battle.Roads; break; case "advice": ToggleAdvice(); break; case "sell": Sell(); break; case "aim": CycleAim(k.ShiftPressed ? -1 : 1); break; case "clear": Cancel(); break; case "mirror": ToggleMirror(); break; case "order": Hud.ToggleOrders(); break; case "damage": Hud.ToggleReport(); GetViewport().SetInputAsHandled(); break; case "mark": MarkAt(Hud.MapAt(mouse) ?? Rig.Ground(mouse)); break; case "pause": TogglePause(); break; case "hud": Hud.Veiled = !Hud.Veiled; break; case "builder": FindBuilder(); break; case "north": Rig.FaceNorth(); break;
                 case "whole": Rig.FaceNorth(); Rig.Goal = new(32, 30); Rig.ZoomGoal = 1; break; case "slower": SetSpeed(Math.Max(0, Session.SpeedIndex - 1)); break; case "faster": SetSpeed(Math.Min(MatchSpeeds.Count - 1, Session.SpeedIndex + 1)); break; case null when k.PhysicalKeycode == Key.M: Moving = true; Battle.Building = false; break; case null when k.PhysicalKeycode == Key.R: Rig.ZoomGoal = .3f; break;
             }
         }

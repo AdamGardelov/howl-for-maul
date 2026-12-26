@@ -149,7 +149,8 @@ namespace FrostMaze.Simulation.Online
         /// <summary>Spots players pointed out to each other. Never part of the rules.</summary>
         public readonly List<MapMark> Marks=new List<MapMark>();long markSerial;
         /// <summary>Carry on a saved solo match.</summary>
-        public void Resume(string map,string name,byte[] save){var world=FrostMaze.Simulation.World.Resume(resolve(map),save);if(world.Players.Length!=1)throw new System.IO.InvalidDataException("Not a solo match.");Map=map;IsHost=IsConnected=true;LocalId=0;members.Add(new Member{Id=0,Name=Clean(name),Faction=world.Players[0].Faction});World=world;Stage=Stage.Match;Notice="Match continued.";}
+        /// <summary>Order is the one the match began with; the builder may since have switched to another.</summary>
+        public void Resume(string map,string name,byte[] save,int order=-1){var world=FrostMaze.Simulation.World.Resume(resolve(map),save);if(world.Players.Length!=1)throw new System.IO.InvalidDataException("Not a solo match.");Map=map;IsHost=IsConnected=true;LocalId=0;members.Add(new Member{Id=0,Name=Clean(name),Faction=order>=0?order:world.Players[0].Faction});World=world;Stage=Stage.Match;Notice="Match continued.";}
         void CreateWorld(Difficulty difficulty){var options=new MatchOptions{PlayerCount=members.Count,UseSelectedSoloStart=true,Difficulty=difficulty,Factions=members.Select(m=>m.Faction).ToArray(),StartingPositions=members.Select(m=>m.Lane).ToArray()};World=new World(resolve(Map),options);World.SelectPlayer(LocalSlot);frame=0;accumulator=0;SpeedIndex=MatchSpeeds.Normal;Notice="All lanes active. Start wave 1 when ready; later waves follow a 30s countdown.";}
         void Disconnected(int id){var member=members.Find(m=>m.Id==id);if(member==null||!member.Connected)return;
             if(Stage==Stage.Match){member.Connected=false;Paused=true;ClearVotes();Notice=member.Name+" disconnected. Vote to resume with the remaining players.";}
